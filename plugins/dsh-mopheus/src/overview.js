@@ -30,7 +30,7 @@ export function buildDateWindows(now = new Date()) {
     today: formatLocalDate(now),
     from7d: formatLocalDate(daysAgo(now, 6)),
     from30d: formatLocalDate(daysAgo(now, 29)),
-    from90d: formatLocalDate(daysAgo(now, 89)),
+    fromHeatmap: formatLocalDate(daysAgo(now, 153)),
   }
 }
 
@@ -160,7 +160,7 @@ async function fetchWorkspaceSnapshot({ run, profile, workspace, windows }) {
     exec(['agent', 'list', '-o', 'json']),
     exec(['skill', 'list', '--per-page', '1', '-o', 'json']),
     exec(['job', 'list', '-o', 'json']),
-    exec(['usage', 'daily', '--from', windows.from90d, '--to', windows.today, '-o', 'json']),
+    exec(['usage', 'daily', '--from', windows.fromHeatmap, '--to', windows.today, '-o', 'json']),
     exec(['usage', 'model', '--from', windows.today, '--to', windows.today, '-o', 'json']),
     exec(['usage', 'model', '--from', windows.from7d, '--to', windows.today, '-o', 'json']),
     exec(['usage', 'model', '--from', windows.from30d, '--to', windows.today, '-o', 'json']),

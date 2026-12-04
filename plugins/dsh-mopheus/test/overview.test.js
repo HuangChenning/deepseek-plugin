@@ -15,7 +15,7 @@ test('buildDateWindows calculates inclusive local calendar boundaries', () => {
     today: '2026-12-04',
     from7d: '2026-11-28',
     from30d: '2026-11-05',
-    from90d: '2026-09-06',
+    fromHeatmap: '2026-07-04',
   })
 })
 

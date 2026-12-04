@@ -3,9 +3,10 @@
  *
  * - 左侧栏入口注册在 `sidebar.panellist`，中央面板注册在 `main`；两者的 id/key
  *   相同，宿主会把点击图标的动作接到该面板上。
- * - 视觉与密度对齐 DeepSeek Harness 桌面端（参考 dsh-context 概览页）：
- *   13px 正文、12px 辅助与控件、20px 标题/KPI 主数字，全部信息以独立卡片网格呈现。
- * - 样式严格使用宿主 `--dsw-*` 主题变量，自适应明暗主题。
+ * - 配色摒弃灰黑单调，明色下采用洁净白卡与冰蓝底色、深色下采用午夜蓝靛表面；
+ *   Token 用量与调用热力图参照控制台仪表盘结构：顶部窗口切换、总用量与缓存命中率
+ *   双栏概览、带刻度网格的堆叠柱状图、天蓝-钴蓝热力图及 90 天汇总三指标。
+ * - 样式不使用硬编码十六进制色值，自适应宿主明暗主题。
  */
 window.__ModuleLoader__.load({
   id: 'dsh-mopheus',
@@ -49,19 +50,29 @@ window.__ModuleLoader__.load({
       partialWarning: 'Some workspace metrics failed to load and were skipped.',
       overviewLoading: 'Aggregating workspace telemetry…',
       overviewEmpty: 'No workspaces available under this profile.',
-      tokenChartTitle: 'Token consumption by model',
-      tokenChartSub: 'Today, 7d, and 30d stacked by model',
+      usageCardTitle: 'Token usage & activity',
+      selectedWindowUsage: 'Token usage',
+      cacheHitRate: 'Cache hit rate',
+      cacheHitSub: 'Cache read share of total input',
+      trendTitle: 'Token trend',
+      trendModeModels: 'By model',
+      trendModeDaily: 'Daily trend',
+      trendTotal: 'total',
+      trendDailyAvg: 'daily avg',
       win1d: 'Today',
-      win7d: '7d',
-      win30d: '30d',
+      win7d: '7 days',
+      win30d: '30 days',
       otherModels: 'Other',
       noTokenData: 'No token consumption in this window.',
-      modelBreakdown: 'Breakdown',
-      heatmapTitle: '90-day call heatmap',
+      modelBreakdown: 'Model breakdown',
+      heatmapTitle: 'Call heatmap',
+      heatmapNote: 'Historical activity · independent of range filter above',
       heatmapMetricCalls: 'Calls',
       heatmapMetricTokens: 'Tokens',
-      heatmapSummary: '90d',
-      heatmapActiveDays: 'active days',
+      heatmapSummaryTitle: 'Historical summary (22w)',
+      heatmapTotalTokens: 'Total tokens',
+      heatmapPeakDay: 'Daily peak',
+      heatmapActiveDays: 'Active days',
       daysUnit: 'd',
       monthNames: 'Jan,Feb,Mar,Apr,May,Jun,Jul,Aug,Sep,Oct,Nov,Dec',
       heatmapCallsUnit: 'calls',
@@ -69,7 +80,7 @@ window.__ModuleLoader__.load({
       heatmapFailed: 'failed',
       heatmapLess: 'Less',
       heatmapMore: 'More',
-      heatmapHint: 'Hover or focus a day cell to inspect calls and tokens.',
+      heatmapHint: 'Hover or focus a day cell to inspect exact calls and tokens.',
       leaderboardTitle: 'User leaderboard',
       leaderboardEmpty: 'No user activity recorded in this window.',
       colTokens: 'Tokens',
@@ -116,9 +127,13 @@ window.__ModuleLoader__.load({
       qUsage: 'Usage',
       copy: 'Copy',
       copied: 'Copied',
-      weekdaysMon: 'M',
-      weekdaysWed: 'W',
-      weekdaysFri: 'F',
+      weekdaysMon: 'Mon',
+      weekdaysTue: 'Tue',
+      weekdaysWed: 'Wed',
+      weekdaysThu: 'Thu',
+      weekdaysFri: 'Fri',
+      weekdaysSat: 'Sat',
+      weekdaysSun: 'Sun',
       errBinaryMissing: 'The mopheus executable was not found. Set config.binary or MORPHEUS_BIN, or install the CLI.',
       errTimeout: 'The command timed out. Raise timeoutMs (or upgradeTimeoutMs for an upgrade) in the plugin configuration if it is expected to be slow.',
       errSpawnFailed: 'The command could not be started.',
@@ -176,26 +191,36 @@ window.__ModuleLoader__.load({
       partialWarning: '部分工作区统计读取失败，已展示其余已成功获取的数据。',
       overviewLoading: '正在聚合该 Profile 下工作区数据…',
       overviewEmpty: '当前 Profile 下暂无可用工作区。',
-      tokenChartTitle: '模型 Token 消耗',
-      tokenChartSub: '当天、近 7 天、近 30 天累计构成',
-      win1d: '当天',
-      win7d: '7 天',
-      win30d: '30 天',
+      usageCardTitle: 'Token 用量详情',
+      selectedWindowUsage: 'Token 消耗',
+      cacheHitRate: '缓存命中率',
+      cacheHitSub: '缓存读取占比',
+      trendTitle: '用量分布与趋势',
+      trendModeModels: '模型对比',
+      trendModeDaily: '每日趋势',
+      trendTotal: '总量',
+      trendDailyAvg: '日均值',
+      win1d: '当日',
+      win7d: '近 7 天',
+      win30d: '近 30 天',
       otherModels: '其他',
       noTokenData: '该窗口暂无 Token 消耗记录。',
-      modelBreakdown: '构成明细',
-      heatmapTitle: '近 90 天调用热力图',
+      modelBreakdown: '模型明细',
+      heatmapTitle: '调用热力图',
+      heatmapNote: '历史用量 · 不随上方日期筛选变化',
       heatmapMetricCalls: '调用次数',
       heatmapMetricTokens: 'Token',
-      heatmapSummary: '90 天',
-      heatmapActiveDays: '活跃',
+      heatmapSummaryTitle: '历史累计概览（近 22 周）',
+      heatmapTotalTokens: '累计 Token',
+      heatmapPeakDay: '单日峰值',
+      heatmapActiveDays: '活跃天数',
       daysUnit: '天',
       monthNames: '1月,2月,3月,4月,5月,6月,7月,8月,9月,10月,11月,12月',
       heatmapCallsUnit: '次',
       heatmapSuccess: '成功',
       heatmapFailed: '失败',
-      heatmapLess: '低',
-      heatmapMore: '高',
+      heatmapLess: '少',
+      heatmapMore: '多',
       heatmapHint: '悬停或聚焦任意日期格子查看当日调用与 Token 明细。',
       leaderboardTitle: '使用者排行',
       leaderboardEmpty: '该时间窗口内暂无使用者调用记录。',
@@ -244,8 +269,12 @@ window.__ModuleLoader__.load({
       copy: '复制',
       copied: '已复制',
       weekdaysMon: '一',
+      weekdaysTue: '二',
       weekdaysWed: '三',
+      weekdaysThu: '四',
       weekdaysFri: '五',
+      weekdaysSat: '六',
+      weekdaysSun: '日',
       errBinaryMissing: '找不到 mopheus 可执行文件。请配置 config.binary 或 MORPHEUS_BIN，或安装 CLI。',
       errTimeout: '命令超时。若该命令本来就慢，请在插件配置里调大 timeoutMs（升级则是 upgradeTimeoutMs）。',
       errSpawnFailed: '命令无法启动。',
@@ -285,34 +314,76 @@ window.__ModuleLoader__.load({
     ]
 
     const MODEL_COLORS = [
-      'var(--dsw-alias-brand-primary)',
-      'hsl(168 58% 42%)',
-      'hsl(34 84% 52%)',
-      'hsl(262 56% 58%)',
-      'hsl(345 68% 55%)',
-      'hsl(198 66% 48%)',
+      'hsl(217 90% 56%)',
+      'hsl(28 92% 54%)',
+      'hsl(258 84% 64%)',
+      'hsl(164 72% 42%)',
+      'hsl(345 78% 58%)',
+      'hsl(196 86% 48%)',
     ]
-    const OTHER_MODEL_COLOR = 'var(--dsw-alias-label-secondary)'
+    const OTHER_MODEL_COLOR = 'hsl(215 22% 62%)'
 
     const CSS = `
 .mopheus-root {
+  --mp-blue: hsl(217 90% 56%);
+  --mp-blue-deep: hsl(224 76% 42%);
+  --mp-orange: hsl(28 92% 54%);
+  --mp-violet: hsl(258 84% 64%);
+  --mp-emerald: hsl(164 72% 42%);
+  --mp-cyan: hsl(196 86% 48%);
+  --mp-gold: hsl(42 94% 52%);
+  --mp-bronze: hsl(24 86% 56%);
+  --mp-canvas: hsl(216 33% 97%);
+  --mp-card: hsl(0 0% 100%);
+  --mp-card-sub: hsl(216 32% 97%);
+  --mp-border: hsl(216 22% 89%);
+  --mp-border-soft: hsl(216 24% 93%);
+  --mp-ink: hsl(222 30% 14%);
+  --mp-ink-muted: hsl(218 14% 46%);
+  --mp-shadow: 0 1px 3px hsl(220 40% 20% / 0.05);
+  --mp-heat-0: hsl(218 20% 94%);
+  --mp-heat-1: hsl(214 95% 89%);
+  --mp-heat-2: hsl(214 92% 74%);
+  --mp-heat-3: hsl(217 90% 56%);
+  --mp-heat-4: hsl(224 76% 36%);
   box-sizing: border-box;
   height: 100%;
   overflow-y: auto;
   scrollbar-gutter: stable;
   padding: calc(20px + var(--dsh-frame-top-clearance, 0px)) 18px 28px;
-  background: var(--dsw-alias-bg-base);
-  color: var(--dsw-alias-label-primary);
+  background:
+    radial-gradient(640px 240px at 10% 0%, hsl(217 90% 56% / 0.06), transparent 70%),
+    var(--mp-canvas, var(--dsw-alias-bg-base));
+  color: var(--mp-ink, var(--dsw-alias-label-primary));
   font-family: var(--dsw-font-family, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
   font-size: 13px;
   line-height: 1.45;
+}
+body[data-ds-dark-theme] .mopheus-root {
+  --mp-canvas: hsl(224 38% 12%);
+  --mp-card: hsl(223 32% 17%);
+  --mp-card-sub: hsl(223 30% 21%);
+  --mp-border: hsl(222 28% 27%);
+  --mp-border-soft: hsl(222 28% 23%);
+  --mp-ink: hsl(216 32% 94%);
+  --mp-ink-muted: hsl(216 20% 68%);
+  --mp-shadow: 0 2px 8px hsl(224 60% 4% / 0.35);
+  --mp-heat-0: hsl(223 26% 23%);
+  --mp-heat-1: hsl(217 58% 30%);
+  --mp-heat-2: hsl(216 74% 42%);
+  --mp-heat-3: hsl(215 88% 55%);
+  --mp-heat-4: hsl(208 94% 68%);
+  background:
+    radial-gradient(640px 240px at 10% 0%, hsl(217 90% 56% / 0.14), transparent 70%),
+    radial-gradient(520px 220px at 90% 2%, hsl(258 84% 64% / 0.10), transparent 70%),
+    var(--mp-canvas);
 }
 .mopheus-shell {
   max-width: 1220px;
   margin: 0 auto;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
 }
 .mopheus-pagehead {
   display: flex;
@@ -320,7 +391,6 @@ window.__ModuleLoader__.load({
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 8px 12px;
-  padding-bottom: 6px;
 }
 .mopheus-head-left {
   display: flex;
@@ -340,17 +410,18 @@ window.__ModuleLoader__.load({
   align-items: center;
   gap: 2px;
   padding: 2px;
-  border-radius: 999px;
-  background: var(--dsw-alias-bg-layer-1);
-  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 10px;
+  background: var(--mp-card);
+  border: 1px solid var(--mp-border);
+  box-shadow: var(--mp-shadow);
 }
 .mopheus-tab {
   height: 26px;
   padding: 0 12px;
   border: 0;
-  border-radius: 999px;
+  border-radius: 8px;
   background: transparent;
-  color: var(--dsw-alias-label-secondary);
+  color: var(--mp-ink-muted);
   font: inherit;
   font-size: 12px;
   font-weight: 500;
@@ -358,11 +429,11 @@ window.__ModuleLoader__.load({
   transition: color 120ms ease, background-color 120ms ease;
 }
 .mopheus-tab:hover {
-  color: var(--dsw-alias-label-primary);
+  color: var(--mp-ink);
 }
 .mopheus-tab[aria-selected="true"] {
-  background: var(--dsw-alias-bg-layer-2);
-  color: var(--dsw-alias-label-primary);
+  background: color-mix(in srgb, var(--mp-blue) 14%, var(--mp-card));
+  color: var(--mp-blue);
   font-weight: 600;
 }
 .mopheus-headctl {
@@ -373,47 +444,54 @@ window.__ModuleLoader__.load({
   margin-left: auto;
 }
 .mopheus-pill-select {
-  height: 28px;
+  height: 30px;
   max-width: 240px;
   padding: 0 10px;
-  color: var(--dsw-alias-label-primary);
-  background: var(--dsw-alias-bg-layer-2);
-  border: 1px solid var(--dsw-alias-border-l2);
-  border-radius: 999px;
+  color: var(--mp-ink);
+  background: var(--mp-card);
+  border: 1px solid var(--mp-border);
+  border-radius: 8px;
   font: inherit;
   font-size: 12px;
   line-height: 18px;
   outline: none;
   cursor: pointer;
+  box-shadow: var(--mp-shadow);
 }
 .mopheus-pill-select:focus {
-  border-color: var(--dsw-alias-brand-primary);
+  border-color: var(--mp-blue);
 }
 .mopheus-btn {
-  height: 28px;
+  height: 30px;
   padding: 0 12px;
-  border-radius: 999px;
-  border: 1px solid var(--dsw-alias-border-l2);
-  background: var(--dsw-alias-bg-layer-2);
-  color: var(--dsw-alias-label-primary);
+  border-radius: 8px;
+  border: 1px solid var(--mp-border);
+  background: var(--mp-card);
+  color: var(--mp-ink);
   font: inherit;
   font-size: 12px;
   font-weight: 500;
   cursor: pointer;
+  box-shadow: var(--mp-shadow);
   transition: background-color 120ms ease, border-color 120ms ease;
 }
 .mopheus-btn:hover:not(:disabled) {
-  background: var(--dsw-alias-interactive-bg-hover, var(--dsw-alias-bg-overlay));
-  border-color: var(--dsw-alias-label-secondary);
+  background: var(--mp-card-sub);
+  border-color: var(--mp-blue);
 }
 .mopheus-btn:disabled {
   opacity: 0.5;
   cursor: default;
 }
 .mopheus-btn-primary {
-  border-color: var(--dsw-alias-brand-primary);
-  color: var(--dsw-alias-brand-primary);
+  background: var(--mp-blue);
+  border-color: var(--mp-blue);
+  color: hsl(0 0% 100%);
   font-weight: 600;
+}
+.mopheus-btn-primary:hover:not(:disabled) {
+  background: var(--mp-blue-deep);
+  border-color: var(--mp-blue-deep);
 }
 .mopheus-meta-strip {
   display: flex;
@@ -426,19 +504,19 @@ window.__ModuleLoader__.load({
   align-items: center;
   gap: 6px;
   max-width: 100%;
-  padding: 2px 10px;
+  padding: 3px 10px;
   border-radius: 999px;
-  background: var(--dsw-alias-bg-layer-1);
-  border: 1px solid var(--dsw-alias-border-l1);
+  background: var(--mp-card);
+  border: 1px solid var(--mp-border-soft);
   font-size: 12px;
   line-height: 18px;
 }
 .mopheus-pill-label {
-  color: var(--dsw-alias-label-secondary);
+  color: var(--mp-ink-muted);
   flex: none;
 }
 .mopheus-pill-val {
-  color: var(--dsw-alias-label-primary);
+  color: var(--mp-ink);
   font-family: var(--dsw-font-mono, var(--dsw-font-family-mono, ui-monospace, SFMono-Regular, Menlo, monospace));
   font-size: 12px;
   overflow: hidden;
@@ -448,32 +526,33 @@ window.__ModuleLoader__.load({
 }
 .mopheus-card {
   box-sizing: border-box;
-  background: var(--dsw-alias-bg-layer-1);
-  border: 1px solid var(--dsw-alias-border-l2);
+  background: var(--mp-card);
+  border: 1px solid var(--mp-border);
   border-radius: 12px;
-  padding: 12px 14px;
+  padding: 14px 16px;
+  box-shadow: var(--mp-shadow);
   min-width: 0;
 }
 .mopheus-card-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 10px;
   flex-wrap: wrap;
-  padding-bottom: 8px;
-  margin-bottom: 10px;
-  border-bottom: 1px solid var(--dsw-alias-border-l1);
+  padding-bottom: 10px;
+  margin-bottom: 12px;
+  border-bottom: 1px solid var(--mp-border-soft);
 }
 .mopheus-card-title {
   margin: 0;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
   line-height: 1.4;
-  color: var(--dsw-alias-label-primary);
+  color: var(--mp-ink);
 }
 .mopheus-card-sub {
   margin: 0;
-  color: var(--dsw-alias-label-secondary);
+  color: var(--mp-ink-muted);
   font-size: 12px;
   font-weight: 400;
 }
@@ -482,27 +561,28 @@ window.__ModuleLoader__.load({
   align-items: center;
   gap: 2px;
   padding: 2px;
-  border-radius: 999px;
-  background: var(--dsw-alias-bg-layer-2);
-  border: 1px solid var(--dsw-alias-border-l1);
+  border-radius: 8px;
+  background: var(--mp-card-sub);
+  border: 1px solid var(--mp-border);
 }
 .mopheus-seg-btn {
-  height: 22px;
-  padding: 0 9px;
+  height: 24px;
+  padding: 0 10px;
   border: 0;
-  border-radius: 999px;
+  border-radius: 6px;
   background: transparent;
-  color: var(--dsw-alias-label-secondary);
+  color: var(--mp-ink-muted);
   font: inherit;
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 500;
   cursor: pointer;
   white-space: nowrap;
 }
 .mopheus-seg-btn[aria-pressed="true"] {
-  background: var(--dsw-alias-bg-layer-1);
-  color: var(--dsw-alias-label-primary);
+  background: var(--mp-card);
+  color: var(--mp-ink);
   font-weight: 600;
+  box-shadow: var(--mp-shadow);
 }
 .mopheus-kpi-grid {
   display: grid;
@@ -520,18 +600,24 @@ window.__ModuleLoader__.load({
   }
 }
 .mopheus-kpi-card {
+  --kpi-accent: var(--mp-blue);
   box-sizing: border-box;
-  background: var(--dsw-alias-bg-layer-1);
-  border: 1px solid var(--dsw-alias-border-l2);
+  background: var(--mp-card);
+  border: 1px solid var(--mp-border);
+  border-top: 2px solid var(--kpi-accent);
   border-radius: 12px;
-  padding: 10px 12px;
+  padding: 12px 14px;
+  box-shadow: var(--mp-shadow);
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 4px;
   min-width: 0;
 }
+.mopheus-kpi-card[data-tone="violet"] { --kpi-accent: var(--mp-violet); }
+.mopheus-kpi-card[data-tone="emerald"] { --kpi-accent: var(--mp-emerald); }
+.mopheus-kpi-card[data-tone="amber"] { --kpi-accent: var(--mp-orange); }
 .mopheus-kpi-label {
-  color: var(--dsw-alias-label-secondary);
+  color: var(--mp-ink-muted);
   font-size: 12px;
   font-weight: 600;
 }
@@ -540,94 +626,135 @@ window.__ModuleLoader__.load({
   font-weight: 600;
   line-height: 1.25;
   font-variant-numeric: tabular-nums;
-  color: var(--dsw-alias-label-primary);
+  color: var(--mp-ink);
 }
 .mopheus-kpi-sub {
-  color: var(--dsw-alias-label-secondary);
-  font-size: 11.5px;
+  color: var(--mp-ink-muted);
+  font-size: 12px;
   font-variant-numeric: tabular-nums;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.mopheus-viz-grid {
+.mopheus-usage-top {
   display: grid;
-  grid-template-columns: minmax(280px, 5fr) minmax(340px, 7fr);
-  gap: 10px;
-  align-items: stretch;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--mp-border-soft);
 }
-@media (max-width: 920px) {
-  .mopheus-viz-grid {
+@media (max-width: 720px) {
+  .mopheus-usage-top {
     grid-template-columns: 1fr;
   }
 }
-.mopheus-card-body {
+.mopheus-usage-stat {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-}
-.mopheus-bars-stage {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
-  align-items: end;
-  padding: 6px 4px 2px;
-}
-.mopheus-bar-col {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
   gap: 6px;
-  cursor: pointer;
-  border-radius: 8px;
-  padding: 6px 4px;
-  border: 1px solid transparent;
-  background: transparent;
-  color: inherit;
-  font: inherit;
+  min-width: 0;
 }
-.mopheus-bar-col:hover,
-.mopheus-bar-col[aria-pressed="true"] {
-  background: var(--dsw-alias-bg-layer-2);
-  border-color: var(--dsw-alias-border-l2);
+.mopheus-usage-stat + .mopheus-usage-stat {
+  border-left: 1px solid var(--mp-border-soft);
+  padding-left: 18px;
 }
-.mopheus-bar-total {
-  font-size: 12px;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  font-family: var(--dsw-font-mono, var(--dsw-font-family-mono, ui-monospace, SFMono-Regular, Menlo, monospace));
+@media (max-width: 720px) {
+  .mopheus-usage-stat + .mopheus-usage-stat {
+    border-left: 0;
+    padding-left: 0;
+    border-top: 1px solid var(--mp-border-soft);
+    padding-top: 12px;
+  }
 }
-.mopheus-bar-track {
-  width: 100%;
-  max-width: 56px;
-  height: 120px;
+.mopheus-usage-hero {
   display: flex;
-  flex-direction: column-reverse;
-  justify-content: flex-start;
-  border-radius: 6px;
-  overflow: hidden;
-  background: var(--dsw-alias-bg-base);
-  border: 1px solid var(--dsw-alias-border-l1);
+  align-items: baseline;
+  gap: 8px;
 }
-.mopheus-bar-seg {
-  width: 100%;
+.mopheus-usage-num {
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+  color: var(--mp-ink);
 }
-.mopheus-bar-label {
+.mopheus-usage-unit {
   font-size: 12px;
-  color: var(--dsw-alias-label-secondary);
-  font-weight: 500;
+  color: var(--mp-ink-muted);
+}
+.mopheus-cache-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.mopheus-cache-pct {
+  font-size: 18px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--mp-ink);
+}
+.mopheus-progress-track {
+  height: 6px;
+  width: 100%;
+  border-radius: 999px;
+  background: var(--mp-border-soft);
+  overflow: hidden;
+}
+.mopheus-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--mp-blue);
+  transition: width 180ms ease;
+}
+.mopheus-usage-split {
+  padding-top: 14px;
+  display: grid;
+  grid-template-columns: minmax(300px, 1.25fr) minmax(280px, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+@media (max-width: 960px) {
+  .mopheus-usage-split {
+    grid-template-columns: 1fr;
+  }
+}
+.mopheus-pane-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.mopheus-pane-title-group {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.mopheus-pane-stats {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+  color: var(--mp-ink-muted);
+  font-variant-numeric: tabular-nums;
+}
+.mopheus-pane-stats strong {
+  color: var(--mp-ink);
 }
 .mopheus-legend {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px 12px;
+  gap: 8px 14px;
+  margin-top: 8px;
 }
 .mopheus-legend-item {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
   font-size: 12px;
-  color: var(--dsw-alias-label-secondary);
+  color: var(--mp-ink-muted);
 }
 .mopheus-swatch {
   width: 10px;
@@ -635,11 +762,101 @@ window.__ModuleLoader__.load({
   border-radius: 3px;
   flex: none;
 }
+.mopheus-plot-box {
+  margin-top: 12px;
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr);
+  gap: 8px;
+  align-items: stretch;
+}
+.mopheus-yaxis {
+  height: 152px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: flex-end;
+  font-size: 11px;
+  color: var(--mp-ink-muted);
+  font-variant-numeric: tabular-nums;
+  font-family: var(--dsw-font-mono, var(--dsw-font-family-mono, ui-monospace, SFMono-Regular, Menlo, monospace));
+}
+.mopheus-plot-area {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.mopheus-plot-grid {
+  position: relative;
+  height: 152px;
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  padding: 0 4px;
+  border-bottom: 1px solid var(--mp-border);
+}
+.mopheus-gridline {
+  position: absolute;
+  left: 0;
+  right: 0;
+  border-top: 1px dashed var(--mp-border-soft);
+  pointer-events: none;
+}
+.mopheus-bar-btn {
+  position: relative;
+  z-index: 1;
+  flex: 1 1 0;
+  min-width: 0;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.mopheus-bar-col {
+  width: 100%;
+  max-width: 44px;
+  display: flex;
+  flex-direction: column-reverse;
+  border-radius: 4px 4px 0 0;
+  overflow: hidden;
+  transition: filter 120ms ease, transform 120ms ease;
+}
+.mopheus-bar-btn:hover .mopheus-bar-col,
+.mopheus-bar-btn[aria-pressed="true"] .mopheus-bar-col {
+  filter: brightness(1.06);
+  outline: 2px solid color-mix(in srgb, var(--mp-blue) 45%, transparent);
+  outline-offset: 1px;
+}
+.mopheus-bar-seg {
+  width: 100%;
+}
+.mopheus-xaxis {
+  display: flex;
+  gap: 6px;
+  padding: 0 4px;
+}
+.mopheus-xlabel {
+  flex: 1 1 0;
+  min-width: 0;
+  text-align: center;
+  font-size: 11px;
+  color: var(--mp-ink-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .mopheus-inspector {
+  margin-top: 10px;
   padding: 8px 10px;
   border-radius: 8px;
-  background: var(--dsw-alias-bg-layer-2);
-  border: 1px solid var(--dsw-alias-border-l1);
+  background: var(--mp-card-sub);
+  border: 1px solid var(--mp-border-soft);
   font-size: 12px;
   display: flex;
   flex-direction: column;
@@ -653,85 +870,91 @@ window.__ModuleLoader__.load({
   flex-wrap: wrap;
   font-size: 12px;
 }
-.mopheus-heatmap-scroll {
-  overflow-x: auto;
-  padding-bottom: 2px;
-}
 .mopheus-heatmap-wrap {
-  display: inline-flex;
-  gap: 6px;
-  align-items: flex-end;
+  margin-top: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  width: 100%;
+}
+.mopheus-heatmap-months-row {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr);
+  gap: 8px;
+  align-items: end;
+}
+.mopheus-heatmap-body {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr);
+  gap: 8px;
+  align-items: stretch;
 }
 .mopheus-heatmap-days {
   display: grid;
-  grid-template-rows: repeat(7, 13px);
-  gap: 3px;
-  padding-bottom: 1px;
+  grid-template-rows: repeat(7, minmax(0, 1fr));
+  gap: 4px;
 }
 .mopheus-heatmap-daylabel {
-  height: 13px;
-  line-height: 13px;
-  font-size: 11px;
-  color: var(--dsw-alias-label-secondary);
-}
-.mopheus-heatmap-main {
   display: flex;
-  flex-direction: column;
-  gap: 4px;
+  align-items: center;
+  justify-content: flex-end;
+  font-size: 11px;
+  color: var(--mp-ink-muted);
 }
 .mopheus-heatmap-months {
   display: grid;
-  gap: 3px;
+  gap: 4px;
   min-height: 16px;
 }
 .mopheus-heatmap-month {
   font-size: 11px;
-  color: var(--dsw-alias-label-secondary);
+  color: var(--mp-ink-muted);
   white-space: nowrap;
+  overflow: visible;
 }
 .mopheus-heatmap-grid {
   display: grid;
   grid-auto-flow: column;
-  grid-template-rows: repeat(7, 13px);
-  gap: 3px;
+  grid-template-rows: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+  width: 100%;
 }
 .mopheus-cell {
-  width: 13px;
-  height: 13px;
+  width: 100%;
+  aspect-ratio: 1;
   padding: 0;
-  border-radius: 3px;
-  border: 1px solid var(--dsw-alias-border-l1);
-  background: var(--dsw-alias-bg-layer-2);
+  border-radius: 4px;
+  border: 0;
+  background: var(--mp-heat-0);
   cursor: pointer;
 }
-.mopheus-cell[data-level="1"] {
-  background: color-mix(in srgb, var(--dsw-alias-brand-primary) 26%, var(--dsw-alias-bg-layer-2));
-  border-color: color-mix(in srgb, var(--dsw-alias-brand-primary) 35%, var(--dsw-alias-border-l1));
+.mopheus-scale-cell {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  background: var(--mp-heat-0);
 }
-.mopheus-cell[data-level="2"] {
-  background: color-mix(in srgb, var(--dsw-alias-brand-primary) 50%, var(--dsw-alias-bg-layer-2));
-  border-color: color-mix(in srgb, var(--dsw-alias-brand-primary) 58%, var(--dsw-alias-border-l1));
-}
-.mopheus-cell[data-level="3"] {
-  background: color-mix(in srgb, var(--dsw-alias-brand-primary) 76%, var(--dsw-alias-bg-layer-2));
-  border-color: color-mix(in srgb, var(--dsw-alias-brand-primary) 82%, var(--dsw-alias-border-l1));
-}
-.mopheus-cell[data-level="4"] {
-  background: var(--dsw-alias-brand-primary);
-  border-color: var(--dsw-alias-brand-primary);
-}
+.mopheus-scale-cell[data-level="1"] { background: var(--mp-heat-1); }
+.mopheus-scale-cell[data-level="2"] { background: var(--mp-heat-2); }
+.mopheus-scale-cell[data-level="3"] { background: var(--mp-heat-3); }
+.mopheus-scale-cell[data-level="4"] { background: var(--mp-heat-4); }
+.mopheus-cell[data-level="1"] { background: var(--mp-heat-1); }
+.mopheus-cell[data-level="2"] { background: var(--mp-heat-2); }
+.mopheus-cell[data-level="3"] { background: var(--mp-heat-3); }
+.mopheus-cell[data-level="4"] { background: var(--mp-heat-4); }
 .mopheus-cell[data-selected="true"] {
-  outline: 2px solid var(--dsw-alias-label-primary);
+  outline: 2px solid var(--mp-ink);
   outline-offset: 1px;
 }
 .mopheus-cell-pad {
-  width: 13px;
-  height: 13px;
+  width: 100%;
+  aspect-ratio: 1;
 }
 .mopheus-heatmap-foot {
+  margin-top: 8px;
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   gap: 10px;
   flex-wrap: wrap;
 }
@@ -740,7 +963,30 @@ window.__ModuleLoader__.load({
   align-items: center;
   gap: 4px;
   font-size: 11px;
-  color: var(--dsw-alias-label-secondary);
+  color: var(--mp-ink-muted);
+}
+.mopheus-heat-summary {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--mp-border-soft);
+}
+.mopheus-heat-kpis {
+  margin-top: 8px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.mopheus-heat-kpi-val {
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+  color: var(--mp-ink);
+}
+.mopheus-heat-kpi-label {
+  font-size: 11.5px;
+  color: var(--mp-ink-muted);
+  margin-top: 2px;
 }
 .mopheus-user-controls {
   display: flex;
@@ -755,14 +1001,18 @@ window.__ModuleLoader__.load({
 }
 .mopheus-user-card {
   box-sizing: border-box;
-  background: var(--dsw-alias-bg-layer-2);
-  border: 1px solid var(--dsw-alias-border-l2);
+  background: var(--mp-card-sub);
+  border: 1px solid var(--mp-border);
   border-radius: 10px;
   padding: 10px 12px;
   display: flex;
   flex-direction: column;
   gap: 8px;
   min-width: 0;
+  transition: border-color 120ms ease;
+}
+.mopheus-user-card:hover {
+  border-color: var(--mp-blue);
 }
 .mopheus-user-head {
   display: flex;
@@ -785,17 +1035,28 @@ window.__ModuleLoader__.load({
   height: 20px;
   padding: 0 5px;
   border-radius: 6px;
-  background: var(--dsw-alias-bg-layer-1);
-  border: 1px solid var(--dsw-alias-border-l1);
-  color: var(--dsw-alias-label-secondary);
+  background: var(--mp-card);
+  border: 1px solid var(--mp-border);
+  color: var(--mp-ink-muted);
   font-size: 11px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   flex: none;
 }
-.mopheus-rank-top {
-  border-color: color-mix(in srgb, var(--dsw-alias-brand-primary) 45%, var(--dsw-alias-border-l1));
-  color: var(--dsw-alias-brand-primary);
+.mopheus-rank-1 {
+  background: color-mix(in srgb, var(--mp-gold) 18%, var(--mp-card));
+  border-color: color-mix(in srgb, var(--mp-gold) 52%, transparent);
+  color: color-mix(in srgb, var(--mp-gold) 85%, var(--mp-ink));
+}
+.mopheus-rank-2 {
+  background: color-mix(in srgb, var(--mp-cyan) 18%, var(--mp-card));
+  border-color: color-mix(in srgb, var(--mp-cyan) 50%, transparent);
+  color: color-mix(in srgb, var(--mp-cyan) 85%, var(--mp-ink));
+}
+.mopheus-rank-3 {
+  background: color-mix(in srgb, var(--mp-bronze) 18%, var(--mp-card));
+  border-color: color-mix(in srgb, var(--mp-bronze) 50%, transparent);
+  color: color-mix(in srgb, var(--mp-bronze) 85%, var(--mp-ink));
 }
 .mopheus-user-name {
   font-size: 13px;
@@ -807,19 +1068,20 @@ window.__ModuleLoader__.load({
 .mopheus-user-tokens {
   font-size: 13px;
   font-weight: 600;
+  color: var(--mp-blue);
   flex: none;
 }
 .mopheus-token-bar-bg {
   height: 4px;
   width: 100%;
   border-radius: 999px;
-  background: var(--dsw-alias-bg-base);
+  background: var(--mp-border-soft);
   overflow: hidden;
 }
 .mopheus-token-bar-fill {
   height: 100%;
   border-radius: 999px;
-  background: var(--dsw-alias-brand-primary);
+  background: linear-gradient(90deg, var(--mp-blue), var(--mp-cyan));
 }
 .mopheus-user-stats {
   display: grid;
@@ -833,7 +1095,7 @@ window.__ModuleLoader__.load({
   min-width: 0;
 }
 .mopheus-mini-label {
-  color: var(--dsw-alias-label-secondary);
+  color: var(--mp-ink-muted);
   font-size: 11px;
 }
 .mopheus-mini-value {
@@ -848,8 +1110,8 @@ window.__ModuleLoader__.load({
   justify-content: space-between;
   gap: 8px;
   padding-top: 6px;
-  border-top: 1px solid var(--dsw-alias-border-l1);
-  color: var(--dsw-alias-label-secondary);
+  border-top: 1px solid var(--mp-border-soft);
+  color: var(--mp-ink-muted);
   font-size: 11px;
   font-variant-numeric: tabular-nums;
 }
@@ -864,12 +1126,12 @@ window.__ModuleLoader__.load({
   flex-wrap: wrap;
 }
 .mopheus-label {
-  color: var(--dsw-alias-label-secondary);
+  color: var(--mp-ink-muted);
   font-size: 12px;
   font-weight: 500;
 }
 .mopheus-muted {
-  color: var(--dsw-alias-label-secondary);
+  color: var(--mp-ink-muted);
   margin: 0;
   font-size: 12px;
 }
@@ -895,16 +1157,16 @@ window.__ModuleLoader__.load({
   min-width: 240px;
   height: 32px;
   padding: 0 10px;
-  color: var(--dsw-alias-label-primary);
-  background: var(--dsw-alias-bg-base);
-  border: 1px solid var(--dsw-alias-border-l2);
+  color: var(--mp-ink);
+  background: var(--mp-card-sub);
+  border: 1px solid var(--mp-border);
   border-radius: 8px;
   font-family: var(--dsw-font-mono, var(--ds-font-family-code, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace));
   font-size: 12px;
   outline: none;
 }
 .mopheus-input:focus {
-  border-color: var(--dsw-alias-brand-primary);
+  border-color: var(--mp-blue);
 }
 .mopheus-quick {
   margin-top: 12px;
@@ -919,16 +1181,16 @@ window.__ModuleLoader__.load({
   height: 26px;
   padding: 0 10px;
   border-radius: 999px;
-  border: 1px solid var(--dsw-alias-border-l1);
-  background: var(--dsw-alias-bg-base);
-  color: var(--dsw-alias-label-secondary);
+  border: 1px solid var(--mp-border);
+  background: var(--mp-card-sub);
+  color: var(--mp-ink-muted);
   font: inherit;
   font-size: 12px;
   cursor: pointer;
 }
 .mopheus-chip:hover:not(:disabled) {
-  color: var(--dsw-alias-label-primary);
-  border-color: var(--dsw-alias-border-l2);
+  color: var(--mp-ink);
+  border-color: var(--mp-blue);
 }
 .mopheus-chip:disabled {
   opacity: 0.5;
@@ -936,7 +1198,7 @@ window.__ModuleLoader__.load({
 }
 .mopheus-note {
   margin: 10px 0 0;
-  color: var(--dsw-alias-label-secondary);
+  color: var(--mp-ink-muted);
   font-size: 11.5px;
 }
 .mopheus-version {
@@ -950,11 +1212,11 @@ window.__ModuleLoader__.load({
   color: var(--dsw-alias-state-warn-primary);
 }
 .mopheus-arrow {
-  color: var(--dsw-alias-label-secondary);
+  color: var(--mp-ink-muted);
   font-size: 12px;
 }
 .mopheus-result-meta {
-  color: var(--dsw-alias-label-secondary);
+  color: var(--mp-ink-muted);
   font-size: 11.5px;
   margin: 8px 0 0;
   font-family: var(--dsw-font-mono, var(--ds-font-family-code, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace));
@@ -966,31 +1228,31 @@ window.__ModuleLoader__.load({
   justify-content: space-between;
   gap: 8px;
   margin-top: 8px;
-  color: var(--dsw-alias-label-secondary);
+  color: var(--mp-ink-muted);
   font-size: 11.5px;
 }
 .mopheus-copy {
   height: 22px;
   padding: 0 8px;
   border-radius: 6px;
-  border: 1px solid var(--dsw-alias-border-l1);
-  background: var(--dsw-alias-bg-base);
-  color: var(--dsw-alias-label-secondary);
+  border: 1px solid var(--mp-border);
+  background: var(--mp-card-sub);
+  color: var(--mp-ink-muted);
   font: inherit;
   font-size: 11px;
   cursor: pointer;
 }
 .mopheus-copy:hover {
-  color: var(--dsw-alias-label-primary);
-  border-color: var(--dsw-alias-border-l2);
+  color: var(--mp-ink);
+  border-color: var(--mp-blue);
 }
 .mopheus-pre {
   margin: 6px 0 0;
   padding: 10px 12px;
   max-height: 48vh;
   overflow: auto;
-  background: var(--dsw-alias-bg-base);
-  border: 1px solid var(--dsw-alias-border-l1);
+  background: var(--mp-card-sub);
+  border: 1px solid var(--mp-border);
   border-radius: 8px;
   font-family: var(--dsw-font-mono, var(--ds-font-family-code, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace));
   font-size: 11.5px;
@@ -1005,9 +1267,9 @@ window.__ModuleLoader__.load({
 .mopheus-copy:focus-visible,
 .mopheus-tab:focus-visible,
 .mopheus-seg-btn:focus-visible,
-.mopheus-bar-col:focus-visible,
+.mopheus-bar-btn:focus-visible,
 .mopheus-cell:focus-visible {
-  outline: 2px solid var(--dsw-alias-brand-primary);
+  outline: 2px solid var(--mp-blue);
   outline-offset: 1px;
 }
 `
@@ -1056,10 +1318,6 @@ window.__ModuleLoader__.load({
       }
     }
 
-    /**
-     * 优先用 Host 返回的稳定 code 查本地化文案；查不到时退回 Host 原文，
-     * 这样新加的 code 至少还能把原因显示出来。
-     */
     function errorText(payload, t) {
       const code = typeof payload?.code === 'string' ? payload.code : ''
       if (code !== '') {
@@ -1108,7 +1366,12 @@ window.__ModuleLoader__.load({
       return `${y}-${m}-${d}`
     }
 
-    function aggregateOverview(overview, workspaceFilter, includeCache, userWindow, t) {
+    function shortMd(iso) {
+      const parts = String(iso ?? '').split('-')
+      return parts.length === 3 ? `${parts[1]}/${parts[2]}` : iso
+    }
+
+    function aggregateOverview(overview, workspaceFilter, includeCache, usageWindow, userWindow, t) {
       const allWorkspaces = Array.isArray(overview?.workspaces) ? overview.workspaces : []
       const targetWorkspaces = workspaceFilter === '__all__'
         ? allWorkspaces
@@ -1153,7 +1416,6 @@ window.__ModuleLoader__.load({
         }
       }
 
-      // 以 30 天内消耗排序选出主模型，超出 6 个归入「其他」以保持图例清晰。
       const modelTotals30d = new Map()
       for (const winKey of windowKeys) {
         for (const [modelName, stats] of rawWindowModels[winKey].entries()) {
@@ -1177,7 +1439,15 @@ window.__ModuleLoader__.load({
 
       const bars = windowKeys.map((winKey) => {
         const grouped = new Map()
+        let input = 0
+        let output = 0
+        let cacheRead = 0
+        let cacheWrite = 0
         for (const [modelName, stats] of rawWindowModels[winKey].entries()) {
+          input += stats.input ?? 0
+          output += stats.output ?? 0
+          cacheRead += stats.cacheRead ?? 0
+          cacheWrite += stats.cacheWrite ?? 0
           const bucketName = topModels.includes(modelName) ? modelName : otherName
           const tokens = tokenTotal(stats, includeCache)
           if (tokens <= 0) continue
@@ -1199,7 +1469,17 @@ window.__ModuleLoader__.load({
             }
           })
           .filter(Boolean)
-        return { key: winKey, label: windowLabels[winKey], total, segments }
+        const promptTotal = input + cacheRead + cacheWrite
+        const cacheHitRate = promptTotal > 0 ? (cacheRead / promptTotal) * 100 : 0
+        return {
+          key: winKey,
+          label: windowLabels[winKey],
+          total,
+          inputOutput: input + output,
+          cache: cacheRead + cacheWrite,
+          cacheHitRate,
+          segments,
+        }
       })
       const maxBarTotal = Math.max(1, ...bars.map((b) => b.total))
 
@@ -1224,16 +1504,19 @@ window.__ModuleLoader__.load({
       }
 
       const endDate = overview?.windows?.today ? parseIsoDate(overview.windows.today) : new Date()
-      const startDate = overview?.windows?.from90d
-        ? parseIsoDate(overview.windows.from90d)
-        : new Date(endDate.getFullYear(), endDate.getMonth(), endDate.getDate() - 89)
+      const startDate = overview?.windows?.fromHeatmap
+        ? parseIsoDate(overview.windows.fromHeatmap)
+        : new Date(endDate.getFullYear(), endDate.getMonth(), endDate.getDate() - 153)
       const leadPads = (startDate.getDay() + 6) % 7
       const cells = []
       for (let i = 0; i < leadPads; i += 1) cells.push({ pad: true, key: `pad-${i}` })
       const cursor = new Date(startDate.getFullYear(), startDate.getMonth(), startDate.getDate())
       let totalCalls90d = 0
       let totalTokens90d = 0
+      let peakTokens90d = 0
+      let peakCalls90d = 0
       let activeDays90d = 0
+      const allDays = []
       while (cursor <= endDate) {
         const iso = formatIsoDate(cursor)
         const rec = dailyMap.get(iso) ?? {
@@ -1243,10 +1526,26 @@ window.__ModuleLoader__.load({
         const tokens = tokenTotal(rec, includeCache)
         totalCalls90d += rec.calls
         totalTokens90d += tokens
+        if (tokens > peakTokens90d) peakTokens90d = tokens
+        if (rec.calls > peakCalls90d) peakCalls90d = rec.calls
         if (rec.calls > 0 || tokens > 0) activeDays90d += 1
-        cells.push({ pad: false, key: iso, ...rec, tokens, month: cursor.getMonth() + 1, dayOfMonth: cursor.getDate() })
+        const dayObj = {
+          pad: false,
+          key: iso,
+          ...rec,
+          inputOutput: rec.input + rec.output,
+          cache: rec.cacheRead + rec.cacheWrite,
+          tokens,
+          month: cursor.getMonth() + 1,
+          dayOfMonth: cursor.getDate(),
+        }
+        cells.push(dayObj)
+        allDays.push(dayObj)
         cursor.setDate(cursor.getDate() + 1)
       }
+
+      const windowDayCount = usageWindow === '1d' ? 1 : usageWindow === '7d' ? 7 : 30
+      const dailySeries = allDays.slice(-windowDayCount)
 
       const userMap = new Map()
       for (const ws of targetWorkspaces) {
@@ -1293,7 +1592,16 @@ window.__ModuleLoader__.load({
         bars,
         maxBarTotal,
         legend,
-        heatmap: { cells, totalCalls90d, totalTokens90d, activeDays90d },
+        dailySeries,
+        heatmap: {
+          cells,
+          totalCalls90d,
+          totalTokens90d,
+          peakTokens90d,
+          peakCalls90d,
+          activeDays90d,
+          rangeLabel: `${shortMd(formatIsoDate(startDate))}–${shortMd(formatIsoDate(endDate))}`,
+        },
         users,
       }
     }
@@ -1395,8 +1703,10 @@ window.__ModuleLoader__.load({
       userWindow, setUserWindow,
       t,
     }) {
-      const [selectedBarKey, setSelectedBarKey] = React.useState('30d')
+      const [usageWindow, setUsageWindow] = React.useState('30d')
+      const [trendMode, setTrendMode] = React.useState('models')
       const [inspectedDay, setInspectedDay] = React.useState(null)
+      const [inspectedDailyBar, setInspectedDailyBar] = React.useState(null)
       const [sortKey, setSortKey] = React.useState('tokens')
       const [sortDir, setSortDir] = React.useState('desc')
 
@@ -1421,8 +1731,15 @@ window.__ModuleLoader__.load({
         )
       }
 
-      const data = aggregateOverview(overview, workspaceFilter, includeCache, userWindow, t)
-      const activeBar = data.bars.find((b) => b.key === selectedBarKey) ?? data.bars[2]
+      const data = aggregateOverview(overview, workspaceFilter, includeCache, usageWindow, userWindow, t)
+      const selectedSummary = data.bars.find((b) => b.key === usageWindow) ?? data.bars[2]
+      const windowDays = usageWindow === '1d' ? 1 : usageWindow === '7d' ? 7 : 30
+      const dailyAvg = selectedSummary.total / windowDays
+
+      const dailyPlotMax = Math.max(1, ...data.dailySeries.map((d) => d.tokens))
+      const plotMax = trendMode === 'models' ? data.maxBarTotal : dailyPlotMax
+      const yTicks = [plotMax, plotMax * 0.75, plotMax * 0.5, plotMax * 0.25, 0]
+
       const maxHeatVal = Math.max(
         0,
         ...data.heatmap.cells.filter((c) => !c.pad).map((c) => (heatmapMetric === 'calls' ? c.calls : c.tokens)),
@@ -1461,6 +1778,9 @@ window.__ModuleLoader__.load({
       const activeDay = inspectedDay === null
         ? null
         : data.heatmap.cells.find((c) => !c.pad && c.key === inspectedDay) ?? null
+      const activeDailyBar = inspectedDailyBar === null
+        ? null
+        : data.dailySeries.find((d) => d.key === inspectedDailyBar) ?? null
 
       return h('div', { className: 'mopheus-shell', style: { margin: 0 } },
         data.kpi.partial
@@ -1470,22 +1790,22 @@ window.__ModuleLoader__.load({
           : null,
 
         h('div', { className: 'mopheus-kpi-grid' },
-          h('div', { className: 'mopheus-kpi-card' },
+          h('div', { className: 'mopheus-kpi-card', 'data-tone': 'blue' },
             h('div', { className: 'mopheus-kpi-label' }, t('kpiWorkspaces')),
             h('div', { className: 'mopheus-kpi-value' }, data.kpi.workspaceCount.toLocaleString()),
             h('div', { className: 'mopheus-kpi-sub' }, t('kpiWorkspacesSub')),
           ),
-          h('div', { className: 'mopheus-kpi-card' },
+          h('div', { className: 'mopheus-kpi-card', 'data-tone': 'violet' },
             h('div', { className: 'mopheus-kpi-label' }, t('kpiAgents')),
             h('div', { className: 'mopheus-kpi-value' }, data.kpi.agentCount.toLocaleString()),
             h('div', { className: 'mopheus-kpi-sub' }, t('kpiAgentsSub')),
           ),
-          h('div', { className: 'mopheus-kpi-card' },
+          h('div', { className: 'mopheus-kpi-card', 'data-tone': 'emerald' },
             h('div', { className: 'mopheus-kpi-label' }, t('kpiSkills')),
             h('div', { className: 'mopheus-kpi-value' }, data.kpi.skillCount.toLocaleString()),
             h('div', { className: 'mopheus-kpi-sub' }, t('kpiSkillsSub')),
           ),
-          h('div', { className: 'mopheus-kpi-card' },
+          h('div', { className: 'mopheus-kpi-card', 'data-tone': 'amber' },
             h('div', { className: 'mopheus-kpi-label' }, t('kpiScheduleJobs')),
             h('div', { className: 'mopheus-kpi-value' }, data.kpi.scheduleJobCount.toLocaleString()),
             h('div', { className: 'mopheus-kpi-sub' },
@@ -1495,141 +1815,292 @@ window.__ModuleLoader__.load({
           ),
         ),
 
-        h('div', { className: 'mopheus-viz-grid' },
-          h('section', { className: 'mopheus-card' },
-            h('div', { className: 'mopheus-card-head' },
-              h('h2', { className: 'mopheus-card-title' }, t('tokenChartTitle')),
-              h('span', { className: 'mopheus-card-sub' }, t('tokenChartSub')),
+        h('section', { className: 'mopheus-card' },
+          h('div', { className: 'mopheus-card-head' },
+            h('h2', { className: 'mopheus-card-title' }, t('usageCardTitle')),
+            h('div', { className: 'mopheus-seg', role: 'group' },
+              ['1d', '7d', '30d'].map((winKey) => h('button', {
+                key: winKey,
+                type: 'button',
+                className: 'mopheus-seg-btn',
+                'aria-pressed': usageWindow === winKey,
+                onClick: () => setUsageWindow(winKey),
+              }, t(winKey === '1d' ? 'win1d' : winKey === '7d' ? 'win7d' : 'win30d'))),
             ),
-            h('div', { className: 'mopheus-card-body' },
-              h('div', { className: 'mopheus-bars-stage' },
-                data.bars.map((bar) => {
-                  const trackHeight = bar.total > 0
-                    ? Math.max(8, Math.round((bar.total / data.maxBarTotal) * 116))
-                    : 0
-                  return h('button', {
-                    key: bar.key,
-                    type: 'button',
-                    className: 'mopheus-bar-col',
-                    'aria-pressed': activeBar?.key === bar.key,
-                    onClick: () => setSelectedBarKey(bar.key),
-                    onMouseEnter: () => setSelectedBarKey(bar.key),
-                    title: `${bar.label}: ${bar.total.toLocaleString()}`,
-                  },
-                    h('span', { className: 'mopheus-bar-total' }, formatCompact(bar.total)),
-                    h('div', { className: 'mopheus-bar-track' },
-                      bar.segments.map((seg) => h('div', {
-                        key: seg.name,
-                        className: 'mopheus-bar-seg',
-                        style: {
-                          height: `${Math.max(3, Math.round((seg.tokens / Math.max(1, bar.total)) * trackHeight))}px`,
-                          background: seg.color,
-                        },
-                        title: `${seg.name}: ${seg.tokens.toLocaleString()} (${seg.pct.toFixed(1)}%)`,
-                      })),
-                    ),
-                    h('span', { className: 'mopheus-bar-label' }, bar.label),
-                  )
+          ),
+
+          h('div', { className: 'mopheus-usage-top' },
+            h('div', { className: 'mopheus-usage-stat' },
+              h('span', { className: 'mopheus-label' }, `${selectedSummary.label} · ${t('selectedWindowUsage')}`),
+              h('div', { className: 'mopheus-usage-hero' },
+                h('span', { className: 'mopheus-usage-num mopheus-num', title: selectedSummary.total.toLocaleString() }, formatCompact(selectedSummary.total)),
+                h('span', { className: 'mopheus-usage-unit' }, 'Token'),
+              ),
+              h('span', { className: 'mopheus-card-sub mopheus-num' },
+                `${t('tokenSplitDirect')}: ${formatCompact(selectedSummary.inputOutput)} · ${t('tokenSplitCache')}: ${formatCompact(selectedSummary.cache)}`,
+              ),
+            ),
+            h('div', { className: 'mopheus-usage-stat' },
+              h('div', { className: 'mopheus-cache-row' },
+                h('span', { className: 'mopheus-label' }, t('cacheHitRate')),
+                h('span', { className: 'mopheus-cache-pct mopheus-num' }, `${selectedSummary.cacheHitRate.toFixed(1)}%`),
+              ),
+              h('div', { className: 'mopheus-progress-track' },
+                h('div', {
+                  className: 'mopheus-progress-fill',
+                  style: { width: `${Math.min(100, Math.max(0, selectedSummary.cacheHitRate)).toFixed(1)}%` },
                 }),
               ),
-              data.legend.length > 0
+              h('span', { className: 'mopheus-card-sub' }, t('cacheHitSub')),
+            ),
+          ),
+
+          h('div', { className: 'mopheus-usage-split' },
+            h('div', null,
+              h('div', { className: 'mopheus-pane-head' },
+                h('div', { className: 'mopheus-pane-title-group' },
+                  h('strong', null, t('trendTitle')),
+                  h('div', { className: 'mopheus-seg', role: 'group' },
+                    h('button', {
+                      type: 'button',
+                      className: 'mopheus-seg-btn',
+                      'aria-pressed': trendMode === 'models',
+                      onClick: () => setTrendMode('models'),
+                    }, t('trendModeModels')),
+                    h('button', {
+                      type: 'button',
+                      className: 'mopheus-seg-btn',
+                      'aria-pressed': trendMode === 'daily',
+                      onClick: () => setTrendMode('daily'),
+                    }, t('trendModeDaily')),
+                  ),
+                ),
+                h('div', { className: 'mopheus-pane-stats' },
+                  h('span', null, h('strong', null, formatCompact(selectedSummary.total)), ` ${t('trendTotal')}`),
+                  h('span', null, '|'),
+                  h('span', null, h('strong', null, formatCompact(dailyAvg)), ` ${t('trendDailyAvg')}`),
+                ),
+              ),
+
+              trendMode === 'models' && data.legend.length > 0
                 ? h('div', { className: 'mopheus-legend' },
                     data.legend.map((item) => h('div', { key: item.name, className: 'mopheus-legend-item' },
                       h('span', { className: 'mopheus-swatch', style: { background: item.color } }),
                       h('span', null, item.name),
                     )),
                   )
-                : null,
-              h('div', { className: 'mopheus-inspector' },
-                h('strong', null, `${activeBar.label} · ${t('modelBreakdown')}：${activeBar.total.toLocaleString()}`),
-                activeBar.segments.length === 0
-                  ? h('span', { className: 'mopheus-muted' }, t('noTokenData'))
-                  : activeBar.segments.map((seg) => h('div', { key: seg.name, className: 'mopheus-breakdown-row' },
-                      h('span', { className: 'mopheus-legend-item' },
-                        h('span', { className: 'mopheus-swatch', style: { background: seg.color } }),
-                        h('span', null, seg.name),
+                : trendMode === 'daily'
+                  ? h('div', { className: 'mopheus-legend' },
+                      h('div', { className: 'mopheus-legend-item' },
+                        h('span', { className: 'mopheus-swatch', style: { background: MODEL_COLORS[0] } }),
+                        h('span', null, t('tokenSplitDirect')),
                       ),
-                      h('span', { className: 'mopheus-num' }, `${formatCompact(seg.tokens)} (${seg.pct.toFixed(1)}%)`),
-                    )),
-              ),
-            ),
-          ),
+                      includeCache
+                        ? h('div', { className: 'mopheus-legend-item' },
+                            h('span', { className: 'mopheus-swatch', style: { background: MODEL_COLORS[2] } }),
+                            h('span', null, t('tokenSplitCache')),
+                          )
+                        : null,
+                    )
+                  : null,
 
-          h('section', { className: 'mopheus-card' },
-            h('div', { className: 'mopheus-card-head' },
-              h('div', { className: 'mopheus-row' },
-                h('h2', { className: 'mopheus-card-title' }, t('heatmapTitle')),
-                h('span', { className: 'mopheus-card-sub mopheus-num' },
-                  `${data.heatmap.totalCalls90d.toLocaleString()} ${t('heatmapCallsUnit')} · ${t('heatmapActiveDays')} ${data.heatmap.activeDays90d}${t('daysUnit')}`,
+              h('div', { className: 'mopheus-plot-box' },
+                h('div', { className: 'mopheus-yaxis', 'aria-hidden': 'true' },
+                  yTicks.map((tick, idx) => h('span', { key: idx }, tick === 0 ? '0' : formatCompact(tick))),
+                ),
+                h('div', { className: 'mopheus-plot-area' },
+                  h('div', { className: 'mopheus-plot-grid' },
+                    [0, 25, 50, 75].map((pct) => h('div', {
+                      key: pct,
+                      className: 'mopheus-gridline',
+                      style: { top: `${pct}%` },
+                    })),
+                    trendMode === 'models'
+                      ? data.bars.map((bar) => {
+                          const totalH = bar.total > 0 ? Math.max(6, Math.round((bar.total / plotMax) * 144)) : 0
+                          return h('button', {
+                            key: bar.key,
+                            type: 'button',
+                            className: 'mopheus-bar-btn',
+                            'aria-pressed': usageWindow === bar.key,
+                            onClick: () => setUsageWindow(bar.key),
+                            onMouseEnter: () => setUsageWindow(bar.key),
+                            title: `${bar.label}: ${bar.total.toLocaleString()}`,
+                          },
+                            h('div', { className: 'mopheus-bar-col', style: { height: `${totalH}px` } },
+                              bar.segments.map((seg) => h('div', {
+                                key: seg.name,
+                                className: 'mopheus-bar-seg',
+                                style: {
+                                  height: `${Math.max(2, Math.round((seg.tokens / Math.max(1, bar.total)) * totalH))}px`,
+                                  background: seg.color,
+                                },
+                                title: `${seg.name}: ${seg.tokens.toLocaleString()} (${seg.pct.toFixed(1)}%)`,
+                              })),
+                            ),
+                          )
+                        })
+                      : data.dailySeries.map((day) => {
+                          const totalH = day.tokens > 0 ? Math.max(4, Math.round((day.tokens / plotMax) * 144)) : 0
+                          const directH = day.tokens > 0 ? Math.round((day.inputOutput / day.tokens) * totalH) : 0
+                          const cacheH = includeCache ? Math.max(0, totalH - directH) : 0
+                          return h('button', {
+                            key: day.key,
+                            type: 'button',
+                            className: 'mopheus-bar-btn',
+                            'aria-pressed': activeDailyBar?.key === day.key,
+                            onClick: () => setInspectedDailyBar(day.key),
+                            onMouseEnter: () => setInspectedDailyBar(day.key),
+                            title: `${day.date}: ${day.tokens.toLocaleString()} Tokens (${day.calls} ${t('heatmapCallsUnit')})`,
+                          },
+                            h('div', { className: 'mopheus-bar-col', style: { height: `${totalH}px` } },
+                              h('div', { className: 'mopheus-bar-seg', style: { height: `${directH}px`, background: MODEL_COLORS[0] } }),
+                              cacheH > 0
+                                ? h('div', { className: 'mopheus-bar-seg', style: { height: `${cacheH}px`, background: MODEL_COLORS[2] } })
+                                : null,
+                            ),
+                          )
+                        }),
+                  ),
+                  h('div', { className: 'mopheus-xaxis' },
+                    trendMode === 'models'
+                      ? data.bars.map((bar) => h('span', { key: bar.key, className: 'mopheus-xlabel' }, bar.label))
+                      : data.dailySeries.map((day, idx) => {
+                          const show = data.dailySeries.length <= 10 || idx % 5 === 0 || idx === data.dailySeries.length - 1
+                          return h('span', { key: day.key, className: 'mopheus-xlabel' }, show ? shortMd(day.date) : '')
+                        }),
+                  ),
                 ),
               ),
-              h('div', { className: 'mopheus-seg', role: 'group' },
-                h('button', {
-                  type: 'button',
-                  className: 'mopheus-seg-btn',
-                  'aria-pressed': heatmapMetric === 'calls',
-                  onClick: () => setHeatmapMetric('calls'),
-                }, t('heatmapMetricCalls')),
-                h('button', {
-                  type: 'button',
-                  className: 'mopheus-seg-btn',
-                  'aria-pressed': heatmapMetric === 'tokens',
-                  onClick: () => setHeatmapMetric('tokens'),
-                }, t('heatmapMetricTokens')),
-              ),
+
+              trendMode === 'models'
+                ? h('div', { className: 'mopheus-inspector' },
+                    h('strong', null, `${selectedSummary.label} · ${t('modelBreakdown')}：${selectedSummary.total.toLocaleString()}`),
+                    selectedSummary.segments.length === 0
+                      ? h('span', { className: 'mopheus-muted' }, t('noTokenData'))
+                      : selectedSummary.segments.map((seg) => h('div', { key: seg.name, className: 'mopheus-breakdown-row' },
+                          h('span', { className: 'mopheus-legend-item' },
+                            h('span', { className: 'mopheus-swatch', style: { background: seg.color } }),
+                            h('span', null, seg.name),
+                          ),
+                          h('span', { className: 'mopheus-num' }, `${formatCompact(seg.tokens)} (${seg.pct.toFixed(1)}%)`),
+                        )),
+                  )
+                : activeDailyBar !== null
+                  ? h('div', { className: 'mopheus-inspector' },
+                      h('div', { className: 'mopheus-breakdown-row' },
+                        h('strong', { className: 'mopheus-num' }, activeDailyBar.date),
+                        h('span', { className: 'mopheus-num' },
+                          `${formatCompact(activeDailyBar.tokens)} Tokens (${t('tokenSplitDirect')} ${formatCompact(activeDailyBar.inputOutput)}) · ${activeDailyBar.calls} ${t('heatmapCallsUnit')}`,
+                        ),
+                      ),
+                    )
+                  : null,
             ),
-            h('div', { className: 'mopheus-card-body' },
-              h('div', { className: 'mopheus-heatmap-scroll' },
-                h('div', { className: 'mopheus-heatmap-wrap' },
+
+            h('div', null,
+              h('div', { className: 'mopheus-pane-head' },
+                h('div', null,
+                  h('strong', null, t('heatmapTitle')),
+                  h('p', { className: 'mopheus-card-sub' }, t('heatmapNote')),
+                ),
+                h('div', { className: 'mopheus-row' },
+                  h('span', { className: 'mopheus-card-sub mopheus-num' }, data.heatmap.rangeLabel),
+                  h('div', { className: 'mopheus-seg', role: 'group' },
+                    h('button', {
+                      type: 'button',
+                      className: 'mopheus-seg-btn',
+                      'aria-pressed': heatmapMetric === 'calls',
+                      onClick: () => setHeatmapMetric('calls'),
+                    }, t('heatmapMetricCalls')),
+                    h('button', {
+                      type: 'button',
+                      className: 'mopheus-seg-btn',
+                      'aria-pressed': heatmapMetric === 'tokens',
+                      onClick: () => setHeatmapMetric('tokens'),
+                    }, t('heatmapMetricTokens')),
+                  ),
+                ),
+              ),
+
+              h('div', { className: 'mopheus-heatmap-wrap' },
+                h('div', { className: 'mopheus-heatmap-months-row' },
+                  h('span', { 'aria-hidden': 'true' }),
+                  h('div', {
+                    className: 'mopheus-heatmap-months',
+                    style: { gridTemplateColumns: `repeat(${weekCount}, minmax(0, 1fr))` },
+                  }, monthColumns.map((label, idx) => h('span', { key: idx, className: 'mopheus-heatmap-month' }, label))),
+                ),
+                h('div', { className: 'mopheus-heatmap-body' },
                   h('div', { className: 'mopheus-heatmap-days' },
                     h('span', { className: 'mopheus-heatmap-daylabel' }, t('weekdaysMon')),
-                    h('span', { className: 'mopheus-heatmap-daylabel' }, ''),
+                    h('span', { className: 'mopheus-heatmap-daylabel' }, t('weekdaysTue')),
                     h('span', { className: 'mopheus-heatmap-daylabel' }, t('weekdaysWed')),
-                    h('span', { className: 'mopheus-heatmap-daylabel' }, ''),
+                    h('span', { className: 'mopheus-heatmap-daylabel' }, t('weekdaysThu')),
                     h('span', { className: 'mopheus-heatmap-daylabel' }, t('weekdaysFri')),
-                    h('span', { className: 'mopheus-heatmap-daylabel' }, ''),
-                    h('span', { className: 'mopheus-heatmap-daylabel' }, ''),
+                    h('span', { className: 'mopheus-heatmap-daylabel' }, t('weekdaysSat')),
+                    h('span', { className: 'mopheus-heatmap-daylabel' }, t('weekdaysSun')),
                   ),
-                  h('div', { className: 'mopheus-heatmap-main' },
-                    h('div', {
-                      className: 'mopheus-heatmap-months',
-                      style: { gridTemplateColumns: `repeat(${weekCount}, 13px)` },
-                    }, monthColumns.map((label, idx) => h('span', { key: idx, className: 'mopheus-heatmap-month' }, label))),
-                    h('div', { className: 'mopheus-heatmap-grid' },
-                      data.heatmap.cells.map((cell) => {
-                        if (cell.pad) return h('span', { key: cell.key, className: 'mopheus-cell-pad', 'aria-hidden': 'true' })
-                        const val = heatmapMetric === 'calls' ? cell.calls : cell.tokens
-                        const level = heatmapLevel(val, maxHeatVal)
-                        return h('button', {
-                          key: cell.key,
-                          type: 'button',
-                          className: 'mopheus-cell',
-                          'data-level': String(level),
-                          'data-selected': activeDay?.key === cell.key ? 'true' : 'false',
-                          'aria-label': `${cell.date}: ${cell.calls} ${t('heatmapCallsUnit')}, ${cell.tokens.toLocaleString()} tokens`,
-                          title: `${cell.date}: ${cell.calls} ${t('heatmapCallsUnit')} / ${cell.tokens.toLocaleString()} tokens`,
-                          onMouseEnter: () => setInspectedDay(cell.key),
-                          onFocus: () => setInspectedDay(cell.key),
-                          onClick: () => setInspectedDay(cell.key),
-                        })
-                      }),
-                    ),
+                  h('div', {
+                    className: 'mopheus-heatmap-grid',
+                    style: { gridTemplateColumns: `repeat(${weekCount}, minmax(0, 1fr))` },
+                  },
+                    data.heatmap.cells.map((cell) => {
+                      if (cell.pad) return h('span', { key: cell.key, className: 'mopheus-cell-pad', 'aria-hidden': 'true' })
+                      const val = heatmapMetric === 'calls' ? cell.calls : cell.tokens
+                      const level = heatmapLevel(val, maxHeatVal)
+                      return h('button', {
+                        key: cell.key,
+                        type: 'button',
+                        className: 'mopheus-cell',
+                        'data-level': String(level),
+                        'data-selected': activeDay?.key === cell.key ? 'true' : 'false',
+                        'aria-label': `${cell.date}: ${cell.calls} ${t('heatmapCallsUnit')}, ${cell.tokens.toLocaleString()} tokens`,
+                        title: `${cell.date}: ${cell.calls} ${t('heatmapCallsUnit')} / ${cell.tokens.toLocaleString()} tokens`,
+                        onMouseEnter: () => setInspectedDay(cell.key),
+                        onFocus: () => setInspectedDay(cell.key),
+                        onClick: () => setInspectedDay(cell.key),
+                      })
+                    }),
                   ),
                 ),
               ),
+
               h('div', { className: 'mopheus-heatmap-foot' },
                 h('div', { className: 'mopheus-scale' },
                   h('span', null, t('heatmapLess')),
                   [0, 1, 2, 3, 4].map((lvl) => h('span', {
                     key: lvl,
-                    className: 'mopheus-cell',
+                    className: 'mopheus-scale-cell',
                     'data-level': String(lvl),
                     'aria-hidden': 'true',
-                    style: { cursor: 'default' },
                   })),
                   h('span', null, t('heatmapMore')),
                 ),
               ),
+
+              h('div', { className: 'mopheus-heat-summary' },
+                h('span', { className: 'mopheus-card-sub' }, t('heatmapSummaryTitle')),
+                h('div', { className: 'mopheus-heat-kpis' },
+                  h('div', null,
+                    h('div', { className: 'mopheus-heat-kpi-val mopheus-num' }, formatCompact(data.heatmap.totalTokens90d)),
+                    h('div', { className: 'mopheus-heat-kpi-label' }, t('heatmapTotalTokens')),
+                  ),
+                  h('div', null,
+                    h('div', { className: 'mopheus-heat-kpi-val mopheus-num' },
+                      heatmapMetric === 'calls'
+                        ? `${data.heatmap.peakCalls90d.toLocaleString()} ${t('heatmapCallsUnit')}`
+                        : formatCompact(data.heatmap.peakTokens90d),
+                    ),
+                    h('div', { className: 'mopheus-heat-kpi-label' }, t('heatmapPeakDay')),
+                  ),
+                  h('div', null,
+                    h('div', { className: 'mopheus-heat-kpi-val mopheus-num' }, String(data.heatmap.activeDays90d)),
+                    h('div', { className: 'mopheus-heat-kpi-label' }, t('heatmapActiveDays')),
+                  ),
+                ),
+              ),
+
               h('div', { className: 'mopheus-inspector', 'aria-live': 'polite' },
                 activeDay === null
                   ? h('span', { className: 'mopheus-muted' }, t('heatmapHint'))
@@ -1685,7 +2156,7 @@ window.__ModuleLoader__.load({
                 },
                   h('div', { className: 'mopheus-user-head' },
                     h('div', { className: 'mopheus-user-id' },
-                      h('span', { className: idx < 3 ? 'mopheus-rank mopheus-rank-top' : 'mopheus-rank' }, `#${idx + 1}`),
+                      h('span', { className: idx < 3 ? `mopheus-rank mopheus-rank-${idx + 1}` : 'mopheus-rank' }, `#${idx + 1}`),
                       h('span', { className: 'mopheus-user-name', title: user.userName }, user.userName),
                     ),
                     h('span', { className: 'mopheus-user-tokens mopheus-num', title: user.tokens.toLocaleString() }, formatCompact(user.tokens)),

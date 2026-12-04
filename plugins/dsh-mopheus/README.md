@@ -43,10 +43,11 @@ entry.
    `mopheus profile list`. Switching it changes the profile used across every
    tab; the choice is remembered in this browser's `localStorage`.
 3. The **Overview** tab (default) aggregates workspace capacity (workspaces,
-   agents, skills, scheduled jobs), stacked model token consumption across
-   Today / 7 days / 30 days, a 90-day daily activity heatmap (by calls or
-   tokens), and a sortable user leaderboard. You can filter to a specific
-   workspace or toggle cache token inclusion instantaneously.
+   agents, skills, scheduled jobs), stacked model/daily token usage across
+   Today / 7 days / 30 days with cache hit rate, a 22-week daily activity
+   heatmap (by calls or tokens), and a sortable user card leaderboard. You can
+   filter to a specific workspace or toggle cache token inclusion
+   instantaneously.
 4. The **Console** tab runs arbitrary `mopheus` subcommands without the leading
    `mopheus` (for example `ticket list --limit 10`), provides **Quick queries**,
    and checks/runs `mopheus upgrade`. The selected profile is applied
