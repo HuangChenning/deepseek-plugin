@@ -6,11 +6,13 @@
   <img src="./assets/readme/hero.svg" width="100%" alt="deepseek-plugin 是一个本地 DSH 插件工作区。它的第一个只读流程从浏览器经 DSH Web 和本机 mes CLI 到达实施计划列表。">
 </p>
 
-`deepseek-plugin` 是一个工作区，用于独立打包的 DSH Web 插件。第一个插件
-`mes-plan-list` 按日期范围和状态展示 MES 实施计划，全部通过你本机已装的
-`mes` CLI 完成。
+`deepseek-plugin` 是一个工作区，用于独立打包的 DSH Web 插件。目前包含两个插件：
+`mes-plan-list`（只读 MES 实施计划列表与逾期风险邮件提醒）和 `dsh-mopheus`
+（用于在侧边栏切换 `mopheus` CLI profile 并执行命令的控制面板）。
 
-## 第一个插件：`mes-plan-list`
+## 插件一览
+
+### `mes-plan-list` — MES 实施计划列表
 
 插件在 DSH Web 侧边栏加入**实施计划**入口，并在 `/plugins/mes-plan-list` 提供
 页面，向本机 DSH Web 的同源接口发起查询。它接受一个日期范围（手工填写，或用
@@ -25,6 +27,17 @@
 邮件。绝不存在后台自动发送。SMTP、钥匙串与邮箱映射的配置见
 [插件 README](./plugins/mes-plan-list/README.md#overdue-risk-email-reminders)。
 
+### `dsh-mopheus` — Mopheus CLI 面板
+
+插件在 DSH Web 左侧栏加入**Mopheus**入口，列出本机 `mopheus profile list`
+中的全部 profile，在浏览器 `localStorage` 中记住当前选择，并自动为快捷查询
+（工作区、工单、代理、项目、团队、技能、任务、收件箱、用量）或任意输入的
+`mopheus` 子命令附加 `--profile <所选>`。
+
+面板还会按需或打开时检查官方发布清单中的 CLI 新版本，并在行内确认后执行
+`mopheus upgrade`。二进制解析顺序、引号拆分规则和配置覆盖见
+[`plugins/dsh-mopheus/README.md`](./plugins/dsh-mopheus/README.md)。
+
 ## 本地安装
 
 ### 前置条件
@@ -32,10 +45,12 @@
 - **Node 24 或更高**。插件的缓存使用内置的 `node:sqlite` 模块，更早的版本没有
   这个模块。开发与 CI 都在 24 上运行。
 - **pnpm**，用于 `pnpm register` 和测试。
-- **DSH** 且已有 `web` profile——如果从未启动过，先执行一次
-  `dsh --profile web`，让 profile 存在。
-- **`mes` CLI** 且已登录。可用 `mes auth status` 检查；未登录时插件会显示提示条
-  并且查询会失败。
+- **DSH** 且已有 `web` profile（或 `desktop` 等目标 profile）——如果从未启动过，
+  先执行一次 `dsh --profile web`，让 profile 存在。
+- **`mes` CLI**（用于 `mes-plan-list`）且已登录。可用 `mes auth status` 检查；
+  未登录时插件会显示提示条并且查询会失败。
+- **`mopheus` CLI**（用于 `dsh-mopheus`）且已安装并登录。可用
+  `mopheus profile list` 与 `mopheus config show` 检查。
 
 ### 安装
 
@@ -46,16 +61,18 @@ pnpm install
 pnpm register
 ```
 
-两条命令都要在仓库根执行。这是一个 pnpm workspace，插件自己的依赖是由仓库根的
-`pnpm install` 装上的，在 `plugins/mes-plan-list` 目录下跑不算数。
+两条命令都要在仓库根执行。这是一个 pnpm workspace，各插件的依赖是由仓库根的
+`pnpm install` 装上的，在插件子目录下跑不算数。
 
-`pnpm register` 不装任何依赖。漏掉 `pnpm install`，DSH 会直接起不来并报
-`Cannot find package 'exceljs'`——插件的模块在加载时就要用到这些依赖。
+`pnpm register` 不装任何依赖。漏掉 `pnpm install`，DSH 在加载 `mes-plan-list`
+时会报错 `Cannot find package '@deepseek-ai/schemastery'`；而按需加载的
+`exceljs` 与 `nodemailer` 若缺失，会在使用邮箱映射或发送邮件时报错。
 
-`pnpm register` 会写入 profile 的依赖项、`dsh.profile.bundles` 条目（正是它让
-DSH 真正加载插件）以及 `node_modules` 软链。该命令是幂等的，并且避开了 `dsh plugin add`
-覆盖整个 profile 的 pnpm install——只要 profile 里有任何一个无关包违反供应链
-策略，那条路就会失败。
+`pnpm register` 会把 `plugins/*` 下所有插件写入 profile 的依赖项、
+`dsh.profile.bundles` 条目（正是它让 DSH 真正加载插件）以及 `node_modules`
+软链（如需注册到其他 profile，可执行 `pnpm register -- desktop`）。该命令是
+幂等的，并且避开了 `dsh plugin add` 覆盖整个 profile 的 pnpm install——只要
+profile 里有任何一个无关包违反供应链策略，那条路就会失败。
 
 运行工作区测试，然后启动 DSH Web：
 
@@ -64,8 +81,9 @@ pnpm test
 dsh --profile web --no-open
 ```
 
-打开 <http://127.0.0.1:3080>，点击侧边栏的**实施计划**。提交表单会调用你本机的
-MES CLI；本仓库不包含、也不声称包含任何真实的 MES 查询结果。
+打开 <http://127.0.0.1:3080>，点击侧边栏的**实施计划**或**Mopheus**。查询与
+命令执行都会调用你本机的 CLI；本仓库不包含、也不声称包含任何真实的 MES 或
+Mopheus 数据。
 
 ### 更新
 
@@ -106,7 +124,7 @@ pnpm install
 
 查询结果缓存在每台机器自己的 SQLite 数据库里，位置是
 `~/.dsh/storages/mes-plan-list/plans.db`，在你第一次查询时创建。它不会离开本机，
-也不属于本仓库。插件的设置面板会显示缓存覆盖的范围，并可清空。
+也不属于本仓库。插件的设置页会显示当前缓存条数，并可清空。
 
 邮件提醒的数据——SMTP 设置、执行人邮箱映射和发送历史——存在**另一个**数据库
 `~/.dsh/storages/mes-plan-list/mail.db` 里，因此清空计划缓存不会连带删除它们。
@@ -147,7 +165,8 @@ MES 自身无法组合多个值——`--status 2,3` 返回空，`--check-type` �
 .
 ├── assets/readme/          # 仓库 README 视觉素材
 ├── plugins/
-│   └── mes-plan-list/      # 包、patch、源码、测试与用法说明
+│   ├── dsh-mopheus/        # Mopheus CLI 面板插件、源码、测试与多语言文案
+│   └── mes-plan-list/      # MES 实施计划与邮件提醒插件、源码、测试与说明
 ├── scripts/                # profile 注册
 ├── CHANGELOG.md
 ├── package.json
@@ -157,7 +176,9 @@ MES 自身无法组合多个值——`--status 2,3` 返回空，`--check-type` �
 每个插件拥有自己的依赖、源码、测试、patch 配置和 README。根包只负责工作区级别的
 命令；在两个插件出现稳定且经过测试的共同需求之前，不引入共享包。
 
-## 只读边界
+## 安全边界
+
+### `mes-plan-list`（只读）
 
 `mes-plan-list` 不创建、不修改、不删除、不导出，也不以任何方式改动 MES 计划。
 Host 会校验允许的字段，并以固定的进程参数调用本机 `mes` 二进制——绝不经过
@@ -167,6 +188,14 @@ shell——因此浏览器输入无法塞进另一个 CLI 参数。
 既不关闭计划也不读取收件箱。每次发送都必须经过预览和显式确认，且服务端会在第一
 封邮件发出之前，再次向 MES 核验每条计划的状态。
 
-发布历史见 [CHANGELOG.md](./CHANGELOG.md)；插件自身的工作流（设置、登录状态、
-CLI 更新，以及缓存如何决定要重新取什么）见
-[`plugins/mes-plan-list/README.md`](./plugins/mes-plan-list/README.md)。
+### `dsh-mopheus`（可执行读写命令）
+
+`dsh-mopheus` 通过 `execFile` 直接传递参数数组（绝不经过 shell），禁止在输入
+命令中自带 `--profile`，对写请求强制同源与 `application/json` 校验，且升级
+动作需经行内二次确认。但由于它可以执行 `mopheus` 支持的所有子命令（包括创建、
+更新或删除 Mopheus 资源），且 `config show -o json` 会输出 token，请将其视为
+本机终端，切勿把 DSH 端口暴露到外部网络。
+
+发布历史见 [CHANGELOG.md](./CHANGELOG.md)；各插件自身的工作流与配置详见
+[`plugins/mes-plan-list/README.md`](./plugins/mes-plan-list/README.md) 与
+[`plugins/dsh-mopheus/README.md`](./plugins/dsh-mopheus/README.md)。
