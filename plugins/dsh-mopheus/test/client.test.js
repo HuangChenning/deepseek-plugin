@@ -213,3 +213,80 @@ test('aggregateOverview keeps user attribution scoped to workspaces and builds a
   assert.equal(sharedAgent.workspaceName, 'mes-knowledge')
   assert.equal(sharedAgent.tokens, 10450e6)
 })
+
+test('OverviewTab keeps usage bars and heatmap while LeaderboardTab renders all three rankings', () => {
+  const { factory } = readDicts()
+  const collectText = (node) => {
+    if (node === null || node === undefined || typeof node === 'boolean') return ''
+    if (typeof node === 'string' || typeof node === 'number') return String(node)
+    if (Array.isArray(node)) return node.map(collectText).join(' ')
+    if (typeof node === 'object') return collectText(node.children)
+    return ''
+  }
+  const plugin = factory((name) => {
+    assert.equal(name, 'react')
+    return {
+      createElement: (type, props, ...children) => ({ type, props, children }),
+      useState: (initial) => [initial, () => {}],
+      useEffect: () => {},
+      useCallback: (fn) => fn,
+    }
+  })
+  const overview = {
+    windows: { today: '2026-12-04', from7d: '2026-11-28', from30d: '2026-11-05', fromHeatmap: '2026-07-04' },
+    workspaces: [
+      { id: 'ws-1', name: 'mes-knowledge', agentCount: 2, skillCount: 5, scheduleJobCount: 1 },
+    ],
+    byWorkspace: {
+      'ws-1': {
+        models: { '1d': {}, '7d': {}, '30d': { 'MiniMax-M3': { input: 100, output: 50, cacheRead: 200, cacheWrite: 0 } } },
+        daily: [{ date: '2026-12-04', input: 100, output: 50, cacheRead: 200, cacheWrite: 0, calls: 3, completed: 3, failed: 0, durationMs: 1200 }],
+        users: {
+          '1d': [],
+          '7d': [],
+          '30d': [{ userId: 'u1', userName: 'Alice', input: 100, output: 50, cacheRead: 200, cacheWrite: 0, calls: 3, completed: 3, failed: 0, durationMs: 1200 }],
+        },
+        agents: {
+          '1d': [],
+          '7d': [],
+          '30d': [{ agentId: 'a1', agentName: 'BotA', ownerId: 'u1', input: 100, output: 50, cacheRead: 200, cacheWrite: 0, calls: 3, completed: 3, failed: 0, durationMs: 1200 }],
+        },
+      },
+    },
+  }
+  const t = (key) => key
+
+  const overviewText = collectText(plugin.OverviewTab({
+    overview,
+    overviewLoading: false,
+    overviewError: null,
+    onRetry: () => {},
+    workspaceFilter: '__all__',
+    includeCache: true,
+    heatmapMetric: 'calls',
+    setHeatmapMetric: () => {},
+    t,
+  }))
+  assert.ok(overviewText.includes('kpiWorkspaces'))
+  assert.ok(overviewText.includes('usageCardTitle'))
+  assert.ok(overviewText.includes('heatmapTitle'))
+  assert.ok(!overviewText.includes('leaderboardTitle'))
+
+  const leaderboardText = collectText(plugin.LeaderboardTab({
+    overview,
+    overviewLoading: false,
+    overviewError: null,
+    onRetry: () => {},
+    workspaceFilter: '__all__',
+    setWorkspaceFilter: () => {},
+    includeCache: true,
+    userWindow: '30d',
+    setUserWindow: () => {},
+    t,
+  }))
+  assert.ok(leaderboardText.includes('wsLeaderboardTitle'))
+  assert.ok(leaderboardText.includes('agentLeaderboardTitle'))
+  assert.ok(leaderboardText.includes('leaderboardTitle'))
+  assert.ok(!leaderboardText.includes('topAgentLabel'))
+  assert.ok(!leaderboardText.includes('usageCardTitle'))
+})

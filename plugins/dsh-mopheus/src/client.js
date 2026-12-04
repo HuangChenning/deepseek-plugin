@@ -2028,82 +2028,6 @@ body[data-ds-dark-theme] .mopheus-root {
             ),
           ),
         ),
-      )
-    }
-
-    function LeaderboardTab({
-      overview, overviewLoading, overviewError, onRetry,
-      workspaceFilter, setWorkspaceFilter, includeCache,
-      userWindow, setUserWindow,
-      t,
-    }) {
-      const [wsWindow, setWsWindow] = React.useState('30d')
-      const [wsSortKey, setWsSortKey] = React.useState('tokens')
-      const [wsSortDir, setWsSortDir] = React.useState('desc')
-      const [agentWindow, setAgentWindow] = React.useState('30d')
-      const [agentSortKey, setAgentSortKey] = React.useState('tokens')
-      const [agentSortDir, setAgentSortDir] = React.useState('desc')
-      const [sortKey, setSortKey] = React.useState('tokens')
-      const [sortDir, setSortDir] = React.useState('desc')
-
-      const guard = renderOverviewGuard(overview, overviewLoading, overviewError, onRetry, t)
-      if (guard !== null) return guard
-
-      const data = aggregateOverview(overview, workspaceFilter, includeCache, '30d', wsWindow, agentWindow, userWindow, t)
-
-      const toggleWsSort = (key) => {
-        if (wsSortKey === key) setWsSortDir((d) => (d === 'desc' ? 'asc' : 'desc'))
-        else {
-          setWsSortKey(key)
-          setWsSortDir('desc')
-        }
-      }
-
-      const sortedWorkspaces = [...data.workspaceRankings].sort((a, b) => {
-        const av = a[wsSortKey] ?? -1
-        const bv = b[wsSortKey] ?? -1
-        return wsSortDir === 'desc' ? bv - av : av - bv
-      })
-      const maxWsTokens = Math.max(1, ...sortedWorkspaces.map((w) => w.tokens))
-
-      const toggleAgentSort = (key) => {
-        if (agentSortKey === key) setAgentSortDir((d) => (d === 'desc' ? 'asc' : 'desc'))
-        else {
-          setAgentSortKey(key)
-          setAgentSortDir('desc')
-        }
-      }
-
-      const sortedAgents = [...data.agents].sort((a, b) => {
-        const av = a[agentSortKey] ?? -1
-        const bv = b[agentSortKey] ?? -1
-        return agentSortDir === 'desc' ? bv - av : av - bv
-      })
-      const topAgents = sortedAgents.slice(0, 10)
-      const maxAgentTokens = Math.max(1, ...sortedAgents.map((a) => a.tokens))
-
-      const toggleSort = (key) => {
-        if (sortKey === key) setSortDir((d) => (d === 'desc' ? 'asc' : 'desc'))
-        else {
-          setSortKey(key)
-          setSortDir('desc')
-        }
-      }
-
-      const sortedUsers = [...data.users].sort((a, b) => {
-        const av = a[sortKey] ?? -1
-        const bv = b[sortKey] ?? -1
-        return sortDir === 'desc' ? bv - av : av - bv
-      })
-      const topUsers = sortedUsers.slice(0, 10)
-      const maxUserTokens = Math.max(1, ...sortedUsers.map((u) => u.tokens))
-
-      return h('div', { className: 'mopheus-shell', style: { margin: 0 } },
-        data.kpi.partial
-          ? h('div', { className: 'mopheus-card', role: 'status' },
-              h('p', { className: 'mopheus-warn' }, t('partialWarning')),
-            )
-          : null,
 
         h('section', { className: 'mopheus-card' },
           h('div', { className: 'mopheus-card-head' },
@@ -3246,7 +3170,11 @@ body[data-ds-dark-theme] .mopheus-root {
         }, Icon))
       },
     }
-    Object.defineProperty(plugin, 'aggregateOverview', { value: aggregateOverview })
+    Object.defineProperties(plugin, {
+      aggregateOverview: { value: aggregateOverview },
+      OverviewTab: { value: OverviewTab },
+      LeaderboardTab: { value: LeaderboardTab },
+    })
     return plugin
   },
 })
