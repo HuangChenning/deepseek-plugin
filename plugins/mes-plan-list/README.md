@@ -224,12 +224,15 @@ one is running and a second update is refused with 409.
 ## Two halves
 
 `package.json` declares `dsh.client`, so DSH serves the browser half at
-`/plugins/mes-plan-list/client.js`. That half injects the sidebar entry and
-hosts the page in an iframe over the center column; DSH exposes no sidebar slot
-to external plugins, so the entry row is plain DOM re-inserted by a
-`MutationObserver` after shell re-renders. The host half owns the page and the
-query endpoint. The client bundle self-registers through
-`window.__ModuleLoader__.load` — DSH rejects a plain ES module.
+`/plugins/mes-plan-list/client.js`. That half registers the plugin through the
+Client slots: a `sidebar.panellist` row — the shell owns the button, its label,
+selection state, and pin/unpin — and a keyed `main` panel with the same id,
+which the layout switches to when the row is clicked. The page itself stays the
+Host half's `/plugins/mes-plan-list` document, loaded in an iframe inside that
+panel; the client pushes the shell's light/dark mode into it with `postMessage`
+because an iframe document does not inherit the host's CSS variables. The host
+half owns the page and the query endpoint. The client bundle self-registers
+through `window.__ModuleLoader__.load` — DSH rejects a plain ES module.
 
 ## Overdue risk email reminders
 
