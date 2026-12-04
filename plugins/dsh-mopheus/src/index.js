@@ -20,6 +20,11 @@ import {
   validateProfile,
   validateRunRequest,
 } from './morpheus.js'
+import {
+  fetchGuardConfig,
+  fetchGuardTargets,
+  updateGuardConfig,
+} from './guard.js'
 import { createOverviewFetcher, DEFAULT_OVERVIEW_TTL_MS } from './overview.js'
 import {
   createUpgradeChecker,
@@ -34,6 +39,8 @@ const DEFAULT_TASK_CACHE_DIR = join(homedir(), '.dsh', 'storages', 'dsh-mopheus'
 const STATE_PATH = '/api/dsh-mopheus/state'
 const RUN_PATH = '/api/dsh-mopheus/run'
 const OVERVIEW_PATH = '/api/dsh-mopheus/overview'
+const GUARD_TARGETS_PATH = '/api/dsh-mopheus/guard/targets'
+const GUARD_CONFIG_PATH = '/api/dsh-mopheus/guard/config'
 const UPGRADE_PATH = '/api/dsh-mopheus/upgrade'
 const UPGRADE_RUN_PATH = '/api/dsh-mopheus/upgrade/run'
 const MAX_BODY_BYTES = 64 * 1024
@@ -209,6 +216,89 @@ export async function handleOverview(request, response, getOverview) {
   writeJson(response, 200, result)
 }
 
+function writeGuardError(response, error, fallback400Code, fallback500Code) {
+  const isBadRequest = error instanceof RequestError
+  writeJson(response, isBadRequest ? 400 : 500, {
+    ok: false,
+    code: isBadRequest ? (error.code ?? fallback400Code) : fallback500Code,
+    error: error.message,
+  })
+}
+
+export async function handleGuardTargets(request, response, { run }) {
+  if (request.method !== 'GET') {
+    writeJson(response, 405, { ok: false, code: 'methodNotAllowed', error: '只支持 GET' })
+    return
+  }
+  const url = new URL(request.url ?? '/', 'http://localhost')
+  try {
+    const result = await fetchGuardTargets({
+      run,
+      profile: url.searchParams.get('profile') ?? '',
+      workspaceId: url.searchParams.get('workspaceId') ?? '',
+    })
+    writeJson(response, 200, result)
+  } catch (error) {
+    writeGuardError(response, error, 'invalidGuardTarget', 'guardReadFailed')
+  }
+}
+
+export async function handleGuardConfig(request, response, { run }) {
+  if (request.method === 'GET') {
+    const url = new URL(request.url ?? '/', 'http://localhost')
+    try {
+      const result = await fetchGuardConfig({
+        run,
+        profile: url.searchParams.get('profile') ?? '',
+        workspaceId: url.searchParams.get('workspaceId') ?? '',
+        runtimeId: url.searchParams.get('runtimeId') ?? '',
+        agentId: url.searchParams.get('agentId') ?? '',
+      })
+      writeJson(response, 200, result)
+    } catch (error) {
+      writeGuardError(response, error, 'invalidGuardTarget', 'guardReadFailed')
+    }
+    return
+  }
+
+  if (request.method !== 'POST') {
+    writeJson(response, 405, { ok: false, code: 'methodNotAllowed', error: '只支持 GET 或 POST' })
+    return
+  }
+  if (!JSON_CONTENT_TYPE.test(request.headers['content-type'] ?? '')) {
+    writeJson(response, 415, { ok: false, code: 'badContentType', error: 'Content-Type 必须是 application/json' })
+    return
+  }
+
+  let body
+  try {
+    body = await readJsonBody(request)
+  } catch (error) {
+    writeJson(response, 400, { ok: false, code: error.code ?? 'badJson', error: error.message })
+    return
+  }
+
+  if (body === null || typeof body !== 'object' || Array.isArray(body)) {
+    writeJson(response, 400, { ok: false, code: 'invalidBody', error: '请求体必须是 JSON 对象' })
+    return
+  }
+
+  try {
+    const result = await updateGuardConfig({
+      run,
+      profile: body.profile,
+      workspaceId: body.workspaceId,
+      runtimeId: body.runtimeId ?? '',
+      agentId: body.agentId ?? '',
+      patch: body.patch ?? {},
+      reset: body.reset === true,
+    })
+    writeJson(response, 200, result)
+  } catch (error) {
+    writeGuardError(response, error, 'invalidGuardValue', 'guardWriteFailed')
+  }
+}
+
 /** 同一时刻只允许一个升级：并发替换同一个二进制没有意义，也会互相打断。 */
 let upgradeInFlight = false
 
@@ -271,6 +361,8 @@ export function apply(ctx, config = {}) {
     ),
   }
 
+  const runCli = (args) => runMorpheus(options.binary, args, options)
+
   ctx.effect(() => {
     const disposeState = ctx.webServer.register({
       kind: 'exact',
@@ -287,6 +379,16 @@ export function apply(ctx, config = {}) {
       path: OVERVIEW_PATH,
       handler: (request, response) => handleOverview(request, response, getOverview),
     })
+    const disposeGuardTargets = ctx.webServer.register({
+      kind: 'exact',
+      path: GUARD_TARGETS_PATH,
+      handler: (request, response) => handleGuardTargets(request, response, { run: runCli }),
+    })
+    const disposeGuardConfig = ctx.webServer.register({
+      kind: 'exact',
+      path: GUARD_CONFIG_PATH,
+      handler: (request, response) => handleGuardConfig(request, response, { run: runCli }),
+    })
     const disposeUpgrade = ctx.webServer.register({
       kind: 'exact',
       path: UPGRADE_PATH,
@@ -302,6 +404,8 @@ export function apply(ctx, config = {}) {
       disposeState()
       disposeRun()
       disposeOverview()
+      disposeGuardTargets()
+      disposeGuardConfig()
       disposeUpgrade()
       disposeUpgradeRun()
     }

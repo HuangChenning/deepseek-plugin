@@ -22,7 +22,7 @@ function loadFactory() {
   const module = { exports: {} }
   const require = (name) => {
     assert.equal(name, 'react', 'client 只应依赖浏览器模块表里的 react')
-    return { createElement: () => null, useState: () => [undefined, () => {}], useEffect: () => {}, useCallback: (fn) => fn }
+    return { createElement: () => null, useState: () => [undefined, () => {}], useEffect: () => {}, useCallback: (fn) => fn, useMemo: (fn) => fn() }
   }
   // eslint-disable-next-line no-new-func
   new Function('window', 'require', source)(globalThis.window, require)
@@ -50,7 +50,7 @@ test('apply registers the sidebar icon and the central panel on the same id', ()
   const { factory } = readDicts()
   const module = factory((name) => {
     assert.equal(name, 'react')
-    return { createElement: () => null, useState: () => [undefined, () => {}], useEffect: () => {}, useCallback: (fn) => fn }
+    return { createElement: () => null, useState: () => [undefined, () => {}], useEffect: () => {}, useCallback: (fn) => fn, useMemo: (fn) => fn() }
   })
 
   assert.deepEqual(module.inject, ['slots', 'locale'])
@@ -118,13 +118,15 @@ test('every error code the Host can return has a dictionary entry', async () => 
   const runner = readFileSync(new URL('../src/morpheus.js', import.meta.url), 'utf8')
   const upgrade = readFileSync(new URL('../src/upgrade.js', import.meta.url), 'utf8')
   const overview = readFileSync(new URL('../src/overview.js', import.meta.url), 'utf8')
+  const guard = readFileSync(new URL('../src/guard.js', import.meta.url), 'utf8')
   const codes = new Set()
-  for (const text of [host, runner, upgrade, overview]) {
+  for (const text of [host, runner, upgrade, overview, guard]) {
     for (const match of text.matchAll(/RequestError\('([A-Za-z]+)'/g)) codes.add(match[1])
     for (const match of text.matchAll(/code:\s*(?:[A-Za-z?.]+\s*\?\?\s*)?'([A-Za-z]+)'/g)) codes.add(match[1])
   }
   assert.ok(codes.has('manifestUnreachable'), '应覆盖升级检测的错误码')
   assert.ok(codes.has('overviewFailed'), '应覆盖概览拉取的错误码')
+  assert.ok(codes.has('invalidGuardValue'), '应覆盖守卫配置校验的错误码')
   for (const code of codes) {
     const key = 'err' + code.charAt(0).toUpperCase() + code.slice(1)
     assert.ok(en.includes(key), `Host 的错误码 ${code} 没有对应的 ${key} 文案`)
@@ -150,7 +152,7 @@ test('aggregateOverview keeps user attribution scoped to workspaces and builds a
   const { factory } = readDicts()
   const plugin = factory((name) => {
     assert.equal(name, 'react')
-    return { createElement: () => null, useState: () => [undefined, () => {}], useEffect: () => {}, useCallback: (fn) => fn }
+    return { createElement: () => null, useState: () => [undefined, () => {}], useEffect: () => {}, useCallback: (fn) => fn, useMemo: (fn) => fn() }
   })
   const overview = {
     windows: { today: '2026-12-04', from7d: '2026-11-28', from30d: '2026-11-05', fromHeatmap: '2026-07-04' },
@@ -454,4 +456,111 @@ test('OverviewTab keeps usage bars and heatmap while LeaderboardTab renders all 
   assert.ok(leaderboardText.includes('#12 巡检任务'))
   assert.ok(!leaderboardText.includes('topAgentLabel'))
   assert.ok(!leaderboardText.includes('usageCardTitle'))
+})
+
+test('ConsoleTab includes GuardConfigCard alongside CLI runner and upgrade panel', () => {
+  const { factory } = readDicts()
+  const collectText = (node) => {
+    if (node === null || node === undefined || typeof node === 'boolean') return ''
+    if (typeof node === 'string' || typeof node === 'number') return String(node)
+    if (Array.isArray(node)) return node.map(collectText).join(' ')
+    if (typeof node === 'object') {
+      const own = typeof node.type === 'function' ? collectText(node.type(node.props ?? {})) : ''
+      return `${own} ${collectText(node.children)}`
+    }
+    return ''
+  }
+  const states = []
+  const refs = []
+  let hookCursor = 0
+  let refCursor = 0
+  const plugin = factory((name) => {
+    assert.equal(name, 'react')
+    return {
+      createElement: (type, props, ...children) => ({ type, props, children }),
+      useState: (initial) => {
+        const idx = hookCursor++
+        if (!(idx in states)) states[idx] = typeof initial === 'function' ? initial() : initial
+        const setState = (updater) => {
+          states[idx] = typeof updater === 'function' ? updater(states[idx]) : updater
+        }
+        return [states[idx], setState]
+      },
+      useRef: (initial) => {
+        const idx = refCursor++
+        if (!(idx in refs)) refs[idx] = { current: initial }
+        return refs[idx]
+      },
+      useEffect: () => {},
+      useCallback: (fn) => fn,
+      useMemo: (fn) => fn(),
+    }
+  })
+
+  const renderTree = () => {
+    hookCursor = 0
+    refCursor = 0
+    const expand = (node) => {
+      if (node === null || node === undefined || typeof node !== 'object') return node
+      if (Array.isArray(node)) return node.map(expand)
+      if (typeof node.type === 'function') return expand(node.type(node.props ?? {}))
+      return { ...node, children: node.children.map(expand) }
+    }
+    return expand(plugin.ConsoleTab({
+      profile: 'default',
+      workspaces: [{ id: 'ws-1', name: 'mes-knowledge' }],
+      workspaceFilter: '__all__',
+      selected: { name: 'default', workspaceId: 'ws-1' },
+      binary: '/usr/local/bin/mopheus',
+      version: '2.2.18',
+      upgrade: null,
+      upgradeError: null,
+      checking: false,
+      confirming: false,
+      upgrading: false,
+      upgradeRun: null,
+      setConfirming: () => {},
+      checkUpgrade: () => {},
+      startUpgrade: () => {},
+      command: 'ticket list --limit 10',
+      setCommand: () => {},
+      running: false,
+      canRun: true,
+      run: () => {},
+      result: null,
+      t: (k) => k,
+    }))
+  }
+
+  const findById = (node, id) => {
+    if (!node || typeof node !== 'object') return null
+    if (Array.isArray(node)) {
+      for (const item of node) {
+        const hit = findById(item, id)
+        if (hit) return hit
+      }
+      return null
+    }
+    if (node.props?.id === id) return node
+    return findById(node.children, id)
+  }
+
+  let tree = renderTree()
+  const text = collectText(tree)
+  assert.ok(text.includes('cliVersion'))
+  assert.ok(text.includes('guardTitle'))
+  assert.ok(text.includes('guardWorkspace'))
+  assert.ok(text.includes('mes-knowledge'))
+  assert.ok(text.includes('command'))
+
+  // 选择 Agent 后再选择 Runtime 必须互斥清空对方，避免 CLI 报 mutually exclusive 错误。
+  findById(tree, 'dsh-mopheus-guard-ag').props.onChange({ target: { value: 'ag-1' } })
+  tree = renderTree()
+  assert.equal(findById(tree, 'dsh-mopheus-guard-ag').props.value, 'ag-1')
+  assert.equal(findById(tree, 'dsh-mopheus-guard-rt').props.value, '')
+
+  findById(tree, 'dsh-mopheus-guard-rt').props.onChange({ target: { value: 'rt-1' } })
+  tree = renderTree()
+  assert.equal(findById(tree, 'dsh-mopheus-guard-rt').props.value, 'rt-1')
+  assert.equal(findById(tree, 'dsh-mopheus-guard-ag').props.value, '')
 })
