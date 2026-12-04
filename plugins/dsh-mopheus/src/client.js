@@ -207,6 +207,8 @@ window.__ModuleLoader__.load({
       guardUseBoundRuntime: 'Switch to bound runtime',
       guardLoading: 'Loading guard configuration…',
       guardEmptyWs: 'Select or load a workspace first to manage guard limits.',
+      guardRouteMissing: 'Guard routes are not active in the Host yet (HTTP 404). Fully quit (Cmd + Q) and reopen DeepSeek Harness Desktop.',
+      guardTargetsFailed: 'Failed to load runtimes and agents for this workspace.',
       guardAdvancedShow: 'Show resource & system limits',
       guardAdvancedHide: 'Hide resource & system limits',
       guardSave: 'Save changes',
@@ -439,6 +441,8 @@ window.__ModuleLoader__.load({
       guardUseBoundRuntime: '切到其绑定 Runtime',
       guardLoading: '正在读取守卫配置…',
       guardEmptyWs: '当前暂无可用工作区，请先刷新环境或切换 Profile。',
+      guardRouteMissing: '后端 Host 尚未加载守卫配置接口（HTTP 404），请彻底退出（Cmd + Q）并重新打开 DeepSeek Harness Desktop 后再试。',
+      guardTargetsFailed: '读取该工作区下的 Runtime 与智能体列表失败，请点击刷新重试。',
       guardAdvancedShow: '展开系统资源上限（内存 / CPU / 磁盘 / PSI）',
       guardAdvancedHide: '收起系统资源上限',
       guardSave: '保存设置',
@@ -1736,18 +1740,22 @@ body[data-ds-dark-theme] .mopheus-root {
         throw new Error('__http__')
       }
       const text = await response.text()
-      if (text === '') return { ok: false, code: 'errHttp', error: `HTTP ${response.status}` }
+      if (text === '') return { ok: false, httpStatus: response.status, code: 'errHttp', error: `HTTP ${response.status}` }
       try {
-        return JSON.parse(text)
+        const parsed = JSON.parse(text)
+        if (parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed)) {
+          return { httpStatus: response.status, ...parsed }
+        }
+        return parsed
       } catch {
-        return { ok: false, code: 'errHttp', error: `HTTP ${response.status}` }
+        return { ok: false, httpStatus: response.status, code: 'errHttp', error: `HTTP ${response.status}` }
       }
     }
 
     function errorText(payload, t) {
       const code = typeof payload?.code === 'string' ? payload.code : ''
       if (code !== '') {
-        const key = 'err' + code.charAt(0).toUpperCase() + code.slice(1)
+        const key = code.startsWith('err') ? code : 'err' + code.charAt(0).toUpperCase() + code.slice(1)
         const text = t(key)
         if (text !== key) return text
       }
@@ -3524,6 +3532,8 @@ body[data-ds-dark-theme] .mopheus-root {
 
       const [wsId, setWsId] = React.useState('')
       const [targets, setTargets] = React.useState({ runtimes: [], agents: [] })
+      const [targetsLoading, setTargetsLoading] = React.useState(false)
+      const [targetsError, setTargetsError] = React.useState(null)
       const [runtimeId, setRuntimeId] = React.useState('')
       const [agentId, setAgentId] = React.useState('')
       const [configLoading, setConfigLoading] = React.useState(false)
@@ -3549,26 +3559,46 @@ body[data-ds-dark-theme] .mopheus-root {
         })
       }, [wsOptions, workspaceFilter, selected])
 
+      const loadTargets = React.useCallback(async (cancelledRef) => {
+        if (!profile || !wsId) {
+          setTargets({ runtimes: [], agents: [] })
+          setTargetsError(null)
+          return
+        }
+        setTargetsLoading(true)
+        setTargetsError(null)
+        try {
+          const data = await request(`/guard/targets?profile=${encodeURIComponent(profile)}&workspaceId=${encodeURIComponent(wsId)}`)
+          if (cancelledRef?.current) return
+          if (data?.httpStatus === 404) {
+            setTargets({ runtimes: [], agents: [] })
+            setTargetsError(t('guardRouteMissing'))
+            return
+          }
+          if (data?.ok !== true) {
+            setTargets({ runtimes: [], agents: [] })
+            setTargetsError(errorText(data, t) || t('guardTargetsFailed'))
+            return
+          }
+          setTargets({
+            runtimes: Array.isArray(data.runtimes) ? data.runtimes : [],
+            agents: Array.isArray(data.agents) ? data.agents : [],
+          })
+        } catch {
+          if (!cancelledRef?.current) setTargetsError(t('guardTargetsFailed'))
+        } finally {
+          if (!cancelledRef?.current) setTargetsLoading(false)
+        }
+      }, [profile, wsId, t])
+
       React.useEffect(() => {
         setRuntimeId('')
         setAgentId('')
         setFeedback(null)
-        if (!profile || !wsId) {
-          setTargets({ runtimes: [], agents: [] })
-          return
-        }
-        let cancelled = false
-        void request(`/guard/targets?profile=${encodeURIComponent(profile)}&workspaceId=${encodeURIComponent(wsId)}`)
-          .then((data) => {
-            if (cancelled || data?.ok !== true) return
-            setTargets({
-              runtimes: Array.isArray(data.runtimes) ? data.runtimes : [],
-              agents: Array.isArray(data.agents) ? data.agents : [],
-            })
-          })
-          .catch(() => {})
-        return () => { cancelled = true }
-      }, [profile, wsId])
+        const cancelledRef = { current: false }
+        void loadTargets(cancelledRef)
+        return () => { cancelledRef.current = true }
+      }, [profile, wsId, loadTargets])
 
       const loadGuard = React.useCallback(async () => {
         if (!profile || !wsId) return
@@ -3578,6 +3608,12 @@ body[data-ds-dark-theme] .mopheus-root {
         try {
           const qs = `?profile=${encodeURIComponent(profile)}&workspaceId=${encodeURIComponent(wsId)}&runtimeId=${encodeURIComponent(runtimeId)}&agentId=${encodeURIComponent(agentId)}`
           const data = await request('/guard/config' + qs)
+          if (data?.httpStatus === 404) {
+            setConfigError(t('guardRouteMissing'))
+            setSavedValues(null)
+            setDraftValues(null)
+            return
+          }
           if (data?.ok !== true) {
             setConfigError(errorText(data, t))
             setSavedValues(null)
@@ -3724,9 +3760,12 @@ body[data-ds-dark-theme] .mopheus-root {
           h('button', {
             type: 'button',
             className: 'mopheus-btn',
-            onClick: () => void loadGuard(),
-            disabled: configLoading || saving || !wsId,
-          }, configLoading ? t('loading') : t('refresh')),
+            onClick: () => {
+              void loadTargets()
+              void loadGuard()
+            },
+            disabled: configLoading || targetsLoading || saving || !wsId,
+          }, configLoading || targetsLoading ? t('loading') : t('refresh')),
         ),
 
         wsOptions.length === 0
@@ -3744,12 +3783,14 @@ body[data-ds-dark-theme] .mopheus-root {
                   }, wsOptions.map((w) => h('option', { key: w.id, value: w.id }, w.name))),
                 ),
                 h('div', { className: 'mopheus-mini-stat' },
-                  h('label', { className: 'mopheus-field-label', htmlFor: 'dsh-mopheus-guard-rt' }, t('guardRuntime')),
+                  h('label', { className: 'mopheus-field-label', htmlFor: 'dsh-mopheus-guard-rt' },
+                    `${t('guardRuntime')} (${targetsLoading ? t('loading') : targets.runtimes.length})`,
+                  ),
                   h('select', {
                     id: 'dsh-mopheus-guard-rt',
                     className: 'mopheus-pill-select',
                     value: runtimeId,
-                    disabled: saving,
+                    disabled: saving || targetsLoading,
                     onChange: (e) => { setRuntimeId(e.target.value); setFeedback(null) },
                   },
                     h('option', { value: '' }, t('guardAllRuntimes')),
@@ -3759,12 +3800,14 @@ body[data-ds-dark-theme] .mopheus-root {
                   ),
                 ),
                 h('div', { className: 'mopheus-mini-stat' },
-                  h('label', { className: 'mopheus-field-label', htmlFor: 'dsh-mopheus-guard-ag' }, t('guardAgent')),
+                  h('label', { className: 'mopheus-field-label', htmlFor: 'dsh-mopheus-guard-ag' },
+                    `${t('guardAgent')} (${targetsLoading ? t('loading') : targets.agents.length})`,
+                  ),
                   h('select', {
                     id: 'dsh-mopheus-guard-ag',
                     className: 'mopheus-pill-select',
                     value: agentId,
-                    disabled: saving,
+                    disabled: saving || targetsLoading,
                     onChange: (e) => { setAgentId(e.target.value); setFeedback(null) },
                   },
                     h('option', { value: '' }, t('guardAllAgents')),
@@ -3772,6 +3815,10 @@ body[data-ds-dark-theme] .mopheus-root {
                   ),
                 ),
               ),
+
+              targetsError !== null
+                ? h('p', { className: 'mopheus-error', style: { marginTop: '8px' }, role: 'alert' }, targetsError)
+                : null,
 
               selectedAgentObj && selectedAgentObj.runtimeId && runtimeId !== selectedAgentObj.runtimeId
                 ? h('div', { className: 'mopheus-actions' },
