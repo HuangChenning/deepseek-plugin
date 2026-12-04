@@ -113,7 +113,10 @@ function formatValidatedFieldArg(spec, key, val) {
     }
     return text
   }
-  const num = typeof val === 'number' ? val : Number(val)
+  if (typeof val !== 'number' && (typeof val !== 'string' || val.trim() === '')) {
+    throw new RequestError('invalidGuardValue', `${key} 必须为非负数字`)
+  }
+  const num = typeof val === 'number' ? val : Number(val.trim())
   if (!Number.isFinite(num) || num < 0) {
     throw new RequestError('invalidGuardValue', `${key} 必须为非负数字`)
   }
@@ -129,24 +132,41 @@ function formatValidatedFieldArg(spec, key, val) {
   return String(num)
 }
 
-export function buildGuardScopeArgs({ workspaceId, runtimeId = '', agentId = '' }) {
-  const args = ['--workspace-id', workspaceId]
-  if (runtimeId !== '') args.push('--runtime-id', runtimeId)
-  if (agentId !== '') args.push('--agent-id', agentId)
-  return args
-}
-
-export function buildGuardUpdateInvocation({ profile, workspaceId, runtimeId = '', agentId = '', patch = {}, reset = false }) {
+function resolveValidatedScope({ profile, workspaceId, runtimeId = '', agentId = '' }) {
   const cleanProfile = validateProfile(profile)
   const cleanWs = validateTargetId(workspaceId, { required: true, code: 'invalidGuardTarget' })
   const cleanRuntime = validateTargetId(runtimeId, { required: false, code: 'invalidGuardTarget' })
   const cleanAgent = validateTargetId(agentId, { required: false, code: 'invalidGuardTarget' })
+  if (cleanRuntime !== '' && cleanAgent !== '') {
+    throw new RequestError('mutuallyExclusiveGuardTarget', 'runtimeId 与 agentId 不能同时指定，请二选一')
+  }
+  return { cleanProfile, cleanWs, cleanRuntime, cleanAgent }
+}
+
+function buildGuardCommandArgs({ workspaceId, runtimeId = '', agentId = '', action, extraArgs = [] }) {
+  const args = ['--workspace-id', workspaceId, 'guard', 'config', action]
+  if (runtimeId !== '') args.push('--runtime-id', runtimeId)
+  else if (agentId !== '') args.push('--agent-id', agentId)
+  if (extraArgs.length > 0) args.push(...extraArgs)
+  args.push('-o', 'json')
+  return args
+}
+
+export function buildGuardUpdateInvocation({ profile, workspaceId, runtimeId = '', agentId = '', patch = {}, reset = false }) {
+  const { cleanProfile, cleanWs, cleanRuntime, cleanAgent } = resolveValidatedScope({
+    profile,
+    workspaceId,
+    runtimeId,
+    agentId,
+  })
 
   if (reset === true) {
-    const args = ['--workspace-id', cleanWs, 'guard', 'config', 'reset']
-    if (cleanRuntime !== '') args.push('--runtime-id', cleanRuntime)
-    if (cleanAgent !== '') args.push('--agent-id', cleanAgent)
-    args.push('-o', 'json')
+    const args = buildGuardCommandArgs({
+      workspaceId: cleanWs,
+      runtimeId: cleanRuntime,
+      agentId: cleanAgent,
+      action: 'reset',
+    })
     return { profile: cleanProfile, args, invocation: buildInvocation(cleanProfile, args) }
   }
 
@@ -167,10 +187,13 @@ export function buildGuardUpdateInvocation({ profile, workspaceId, runtimeId = '
     throw new RequestError('noGuardChanges', '请至少修改一项配置再保存')
   }
 
-  const args = ['--workspace-id', cleanWs, 'guard', 'config', 'set']
-  if (cleanRuntime !== '') args.push('--runtime-id', cleanRuntime)
-  if (cleanAgent !== '') args.push('--agent-id', cleanAgent)
-  args.push(...flagArgs, '-o', 'json')
+  const args = buildGuardCommandArgs({
+    workspaceId: cleanWs,
+    runtimeId: cleanRuntime,
+    agentId: cleanAgent,
+    action: 'set',
+    extraArgs: flagArgs,
+  })
 
   return { profile: cleanProfile, args, invocation: buildInvocation(cleanProfile, args) }
 }
@@ -239,15 +262,19 @@ export async function fetchGuardTargets({ run, profile, workspaceId }) {
 }
 
 export async function fetchGuardConfig({ run, profile, workspaceId, runtimeId = '', agentId = '' }) {
-  const cleanProfile = validateProfile(profile)
-  const cleanWs = validateTargetId(workspaceId, { required: true, code: 'invalidGuardTarget' })
-  const cleanRuntime = validateTargetId(runtimeId, { required: false, code: 'invalidGuardTarget' })
-  const cleanAgent = validateTargetId(agentId, { required: false, code: 'invalidGuardTarget' })
+  const { cleanProfile, cleanWs, cleanRuntime, cleanAgent } = resolveValidatedScope({
+    profile,
+    workspaceId,
+    runtimeId,
+    agentId,
+  })
 
-  const args = ['--workspace-id', cleanWs, 'guard', 'config', 'get']
-  if (cleanRuntime !== '') args.push('--runtime-id', cleanRuntime)
-  if (cleanAgent !== '') args.push('--agent-id', cleanAgent)
-  args.push('-o', 'json')
+  const args = buildGuardCommandArgs({
+    workspaceId: cleanWs,
+    runtimeId: cleanRuntime,
+    agentId: cleanAgent,
+    action: 'get',
+  })
 
   const res = await run(buildInvocation(cleanProfile, args))
   if (res?.ok !== true) {

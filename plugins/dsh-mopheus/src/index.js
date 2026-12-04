@@ -216,6 +216,15 @@ export async function handleOverview(request, response, getOverview) {
   writeJson(response, 200, result)
 }
 
+function writeGuardError(response, error, fallback400Code, fallback500Code) {
+  const isBadRequest = error instanceof RequestError
+  writeJson(response, isBadRequest ? 400 : 500, {
+    ok: false,
+    code: isBadRequest ? (error.code ?? fallback400Code) : fallback500Code,
+    error: error.message,
+  })
+}
+
 export async function handleGuardTargets(request, response, { run }) {
   if (request.method !== 'GET') {
     writeJson(response, 405, { ok: false, code: 'methodNotAllowed', error: '只支持 GET' })
@@ -230,7 +239,7 @@ export async function handleGuardTargets(request, response, { run }) {
     })
     writeJson(response, 200, result)
   } catch (error) {
-    writeJson(response, 400, { ok: false, code: error.code ?? 'invalidGuardTarget', error: error.message })
+    writeGuardError(response, error, 'invalidGuardTarget', 'guardReadFailed')
   }
 }
 
@@ -247,7 +256,7 @@ export async function handleGuardConfig(request, response, { run }) {
       })
       writeJson(response, 200, result)
     } catch (error) {
-      writeJson(response, 400, { ok: false, code: error.code ?? 'invalidGuardTarget', error: error.message })
+      writeGuardError(response, error, 'invalidGuardTarget', 'guardReadFailed')
     }
     return
   }
@@ -286,7 +295,7 @@ export async function handleGuardConfig(request, response, { run }) {
     })
     writeJson(response, 200, result)
   } catch (error) {
-    writeJson(response, 400, { ok: false, code: error.code ?? 'invalidGuardValue', error: error.message })
+    writeGuardError(response, error, 'invalidGuardValue', 'guardWriteFailed')
   }
 }
 

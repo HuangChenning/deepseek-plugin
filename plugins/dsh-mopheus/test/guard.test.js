@@ -111,6 +111,24 @@ test('buildGuardUpdateInvocation validates allowlisted flags and builds runtime/
     () => buildGuardUpdateInvocation({ profile: 'default', workspaceId: 'ws-1', patch: { idleTimeout: 'bad' } }),
     (err) => err.code === 'invalidGuardValue',
   )
+  assert.throws(
+    () => buildGuardUpdateInvocation({ profile: 'default', workspaceId: 'ws-1', patch: { perTaskMaxNetTokens: '' } }),
+    (err) => err.code === 'invalidGuardValue',
+  )
+  assert.throws(
+    () => buildGuardUpdateInvocation({ profile: 'default', workspaceId: 'ws-1', patch: { perTaskMaxNetTokens: '   ' } }),
+    (err) => err.code === 'invalidGuardValue',
+  )
+  assert.throws(
+    () => buildGuardUpdateInvocation({
+      profile: 'default',
+      workspaceId: 'ws-1',
+      runtimeId: 'rt-1',
+      agentId: 'ag-1',
+      patch: { perTaskMaxTurns: 10 },
+    }),
+    (err) => err.code === 'mutuallyExclusiveGuardTarget',
+  )
 })
 
 test('fetchGuardTargets, fetchGuardConfig, and updateGuardConfig coordinate CLI read-modify-readback', async () => {
@@ -171,6 +189,15 @@ test('fetchGuardTargets, fetchGuardConfig, and updateGuardConfig coordinate CLI 
   assert.equal(updated.ok, true)
   assert.equal(updated.values.perTaskMaxNetTokens, 2500000)
   assert.ok(seen.some((args) => args.includes('set') && args.includes('2500000')))
+
+  await assert.rejects(
+    () => fetchGuardConfig({ run, profile: 'default', workspaceId: 'ws-1', runtimeId: 'rt-1', agentId: 'ag-1' }),
+    (err) => err.code === 'mutuallyExclusiveGuardTarget',
+  )
+  await assert.rejects(
+    () => updateGuardConfig({ run, profile: 'default', workspaceId: 'ws-1', runtimeId: 'rt-1', agentId: 'ag-1', reset: true }),
+    (err) => err.code === 'mutuallyExclusiveGuardTarget',
+  )
 })
 
 test('handleGuardTargets and handleGuardConfig enforce HTTP methods, content-type, and validation', async () => {
@@ -210,4 +237,22 @@ test('handleGuardTargets and handleGuardConfig enforce HTTP methods, content-typ
   await handleGuardConfig(emptyPatchReq, emptyPatchRes.res, { run: async () => ({}) })
   assert.equal(emptyPatchRes.out.status, 400)
   assert.equal(emptyPatchRes.out.body.code, 'noGuardChanges')
+
+  const conflictGetRes = mockRes()
+  await handleGuardConfig({
+    method: 'GET',
+    url: '/api/dsh-mopheus/guard/config?profile=default&workspaceId=ws-1&runtimeId=rt-1&agentId=ag-1',
+  }, conflictGetRes.res, { run: async () => ({}) })
+  assert.equal(conflictGetRes.out.status, 400)
+  assert.equal(conflictGetRes.out.body.code, 'mutuallyExclusiveGuardTarget')
+
+  const unexpectedErrRes = mockRes()
+  await handleGuardConfig({
+    method: 'GET',
+    url: '/api/dsh-mopheus/guard/config?profile=default&workspaceId=ws-1',
+  }, unexpectedErrRes.res, {
+    run: async () => { throw new Error('boom') },
+  })
+  assert.equal(unexpectedErrRes.out.status, 500)
+  assert.equal(unexpectedErrRes.out.body.code, 'guardReadFailed')
 })

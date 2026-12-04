@@ -470,43 +470,97 @@ test('ConsoleTab includes GuardConfigCard alongside CLI runner and upgrade panel
     }
     return ''
   }
+  const states = []
+  const refs = []
+  let hookCursor = 0
+  let refCursor = 0
   const plugin = factory((name) => {
     assert.equal(name, 'react')
     return {
       createElement: (type, props, ...children) => ({ type, props, children }),
-      useState: (initial) => [typeof initial === 'function' ? initial() : initial, () => {}],
+      useState: (initial) => {
+        const idx = hookCursor++
+        if (!(idx in states)) states[idx] = typeof initial === 'function' ? initial() : initial
+        const setState = (updater) => {
+          states[idx] = typeof updater === 'function' ? updater(states[idx]) : updater
+        }
+        return [states[idx], setState]
+      },
+      useRef: (initial) => {
+        const idx = refCursor++
+        if (!(idx in refs)) refs[idx] = { current: initial }
+        return refs[idx]
+      },
       useEffect: () => {},
       useCallback: (fn) => fn,
       useMemo: (fn) => fn(),
     }
   })
-  const text = collectText(plugin.ConsoleTab({
-    profile: 'default',
-    workspaces: [{ id: 'ws-1', name: 'mes-knowledge' }],
-    workspaceFilter: '__all__',
-    selected: { name: 'default', workspaceId: 'ws-1' },
-    binary: '/usr/local/bin/mopheus',
-    version: '2.2.18',
-    upgrade: null,
-    upgradeError: null,
-    checking: false,
-    confirming: false,
-    upgrading: false,
-    upgradeRun: null,
-    setConfirming: () => {},
-    checkUpgrade: () => {},
-    startUpgrade: () => {},
-    command: 'ticket list --limit 10',
-    setCommand: () => {},
-    running: false,
-    canRun: true,
-    run: () => {},
-    result: null,
-    t: (k) => k,
-  }))
+
+  const renderTree = () => {
+    hookCursor = 0
+    refCursor = 0
+    const expand = (node) => {
+      if (node === null || node === undefined || typeof node !== 'object') return node
+      if (Array.isArray(node)) return node.map(expand)
+      if (typeof node.type === 'function') return expand(node.type(node.props ?? {}))
+      return { ...node, children: node.children.map(expand) }
+    }
+    return expand(plugin.ConsoleTab({
+      profile: 'default',
+      workspaces: [{ id: 'ws-1', name: 'mes-knowledge' }],
+      workspaceFilter: '__all__',
+      selected: { name: 'default', workspaceId: 'ws-1' },
+      binary: '/usr/local/bin/mopheus',
+      version: '2.2.18',
+      upgrade: null,
+      upgradeError: null,
+      checking: false,
+      confirming: false,
+      upgrading: false,
+      upgradeRun: null,
+      setConfirming: () => {},
+      checkUpgrade: () => {},
+      startUpgrade: () => {},
+      command: 'ticket list --limit 10',
+      setCommand: () => {},
+      running: false,
+      canRun: true,
+      run: () => {},
+      result: null,
+      t: (k) => k,
+    }))
+  }
+
+  const findById = (node, id) => {
+    if (!node || typeof node !== 'object') return null
+    if (Array.isArray(node)) {
+      for (const item of node) {
+        const hit = findById(item, id)
+        if (hit) return hit
+      }
+      return null
+    }
+    if (node.props?.id === id) return node
+    return findById(node.children, id)
+  }
+
+  let tree = renderTree()
+  const text = collectText(tree)
   assert.ok(text.includes('cliVersion'))
   assert.ok(text.includes('guardTitle'))
   assert.ok(text.includes('guardWorkspace'))
   assert.ok(text.includes('mes-knowledge'))
   assert.ok(text.includes('command'))
+
+  // 选择 Agent 后再选择 Runtime 必须互斥清空对方，避免 CLI 报 mutually exclusive 错误。
+  findById(tree, 'dsh-mopheus-guard-ag').props.onChange({ target: { value: 'ag-1' } })
+  tree = renderTree()
+  assert.equal(findById(tree, 'dsh-mopheus-guard-ag').props.value, 'ag-1')
+  assert.equal(findById(tree, 'dsh-mopheus-guard-rt').props.value, '')
+
+  findById(tree, 'dsh-mopheus-guard-rt').props.onChange({ target: { value: 'rt-1' } })
+  tree = renderTree()
+  assert.equal(findById(tree, 'dsh-mopheus-guard-rt').props.value, 'rt-1')
+  assert.equal(findById(tree, 'dsh-mopheus-guard-ag').props.value, '')
 })

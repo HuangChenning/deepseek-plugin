@@ -219,6 +219,7 @@ window.__ModuleLoader__.load({
       guardResetYes: 'Confirm reset',
       guardSaved: 'Guard configuration updated.',
       guardResetDone: 'Guard configuration reset to defaults.',
+      guardInvalidFields: 'Please fix highlighted fields before saving (non-empty valid numbers, or durations like 30s, 5m, 1h).',
       guardCmdPreview: 'CLI equivalent',
       guardTierDefault: 'Default',
       guardTierOverride: 'Override',
@@ -245,6 +246,7 @@ window.__ModuleLoader__.load({
       guardPsiIo: 'PSI I/O avg10 (%)',
       guardPsiGrace: 'PSI grace period',
       errInvalidGuardTarget: 'Invalid workspace, runtime, or agent identifier.',
+      errMutuallyExclusiveGuardTarget: 'Choose either a runtime or an agent, not both.',
       errInvalidGuardValue: 'Check the input value format and allowed range.',
       errUnknownGuardField: 'Unsupported guard configuration field.',
       errNoGuardChanges: 'Modify at least one setting before saving.',
@@ -453,6 +455,7 @@ window.__ModuleLoader__.load({
       guardResetYes: '确认重置',
       guardSaved: '守卫配置已更新。',
       guardResetDone: '已恢复上级默认配置。',
+      guardInvalidFields: '请先修正标红配置项（数字不可为空且需在合法范围内，时长格式如 30s、5m、1h）后再保存。',
       guardCmdPreview: '对应 CLI 命令',
       guardTierDefault: '默认',
       guardTierOverride: '覆盖',
@@ -479,6 +482,7 @@ window.__ModuleLoader__.load({
       guardPsiIo: 'PSI IO avg10 阈值（%）',
       guardPsiGrace: 'PSI 压力宽限期',
       errInvalidGuardTarget: '工作区、Runtime 或智能体 ID 格式无效。',
+      errMutuallyExclusiveGuardTarget: 'Runtime 与智能体只能二选一，无法同时指定。',
       errInvalidGuardValue: '配置项数值或时长格式不合法（比例需在 0.50–0.95，时长形如 30s、5m、1h）。',
       errUnknownGuardField: '不支持的守卫配置字段。',
       errNoGuardChanges: '请先修改至少一项配置后再保存。',
@@ -1599,6 +1603,10 @@ body[data-ds-dark-theme] .mopheus-root {
 .mopheus-field[data-dirty="true"] {
   border-color: var(--mp-blue);
   background: color-mix(in srgb, var(--mp-blue) 6%, var(--mp-card));
+}
+.mopheus-field[data-invalid="true"] {
+  border-color: var(--dsw-alias-state-error-primary);
+  background: color-mix(in srgb, var(--dsw-alias-state-error-primary) 8%, var(--mp-card));
 }
 .mopheus-field-head {
   display: flex;
@@ -3545,6 +3553,8 @@ body[data-ds-dark-theme] .mopheus-root {
       const [saving, setSaving] = React.useState(false)
       const [confirmReset, setConfirmReset] = React.useState(false)
       const [feedback, setFeedback] = React.useState(null)
+      const targetsReqSeqRef = React.useRef(0)
+      const guardReqSeqRef = React.useRef(0)
 
       React.useEffect(() => {
         if (wsOptions.length === 0) {
@@ -3560,8 +3570,10 @@ body[data-ds-dark-theme] .mopheus-root {
       }, [wsOptions, workspaceFilter, selected])
 
       const loadTargets = React.useCallback(async (cancelledRef) => {
+        const reqSeq = ++targetsReqSeqRef.current
         if (!profile || !wsId) {
           setTargets({ runtimes: [], agents: [] })
+          setTargetsLoading(false)
           setTargetsError(null)
           return
         }
@@ -3569,7 +3581,7 @@ body[data-ds-dark-theme] .mopheus-root {
         setTargetsError(null)
         try {
           const data = await request(`/guard/targets?profile=${encodeURIComponent(profile)}&workspaceId=${encodeURIComponent(wsId)}`)
-          if (cancelledRef?.current) return
+          if (cancelledRef?.current || reqSeq !== targetsReqSeqRef.current) return
           if (data?.httpStatus === 404) {
             setTargets({ runtimes: [], agents: [] })
             setTargetsError(t('guardRouteMissing'))
@@ -3588,9 +3600,13 @@ body[data-ds-dark-theme] .mopheus-root {
             agents: Array.isArray(data.agents) ? data.agents : [],
           })
         } catch {
-          if (!cancelledRef?.current) setTargetsError(t('guardTargetsFailed'))
+          if (!cancelledRef?.current && reqSeq === targetsReqSeqRef.current) {
+            setTargetsError(t('guardTargetsFailed'))
+          }
         } finally {
-          if (!cancelledRef?.current) setTargetsLoading(false)
+          if (!cancelledRef?.current && reqSeq === targetsReqSeqRef.current) {
+            setTargetsLoading(false)
+          }
         }
       }, [profile, wsId, t])
 
@@ -3603,14 +3619,20 @@ body[data-ds-dark-theme] .mopheus-root {
         return () => { cancelledRef.current = true }
       }, [profile, wsId, loadTargets])
 
-      const loadGuard = React.useCallback(async () => {
-        if (!profile || !wsId) return
+      const loadGuard = React.useCallback(async (cancelledRef) => {
+        const reqSeq = ++guardReqSeqRef.current
+        if (!profile || !wsId) {
+          setConfigLoading(false)
+          return
+        }
         setConfigLoading(true)
         setConfigError(null)
         setConfirmReset(false)
         try {
-          const qs = `?profile=${encodeURIComponent(profile)}&workspaceId=${encodeURIComponent(wsId)}&runtimeId=${encodeURIComponent(runtimeId)}&agentId=${encodeURIComponent(agentId)}`
+          const effectiveAgentId = runtimeId ? '' : agentId
+          const qs = `?profile=${encodeURIComponent(profile)}&workspaceId=${encodeURIComponent(wsId)}&runtimeId=${encodeURIComponent(runtimeId)}&agentId=${encodeURIComponent(effectiveAgentId)}`
           const data = await request('/guard/config' + qs)
+          if (cancelledRef?.current || reqSeq !== guardReqSeqRef.current) return
           if (data?.httpStatus === 404) {
             setConfigError(t('guardRouteMissing'))
             setSavedValues(null)
@@ -3627,19 +3649,28 @@ body[data-ds-dark-theme] .mopheus-root {
           setDraftValues({ ...(data.values ?? {}) })
           setSources(data.sources ?? {})
         } catch {
-          setConfigError(t('errHttp'))
+          if (!cancelledRef?.current && reqSeq === guardReqSeqRef.current) {
+            setConfigError(t('errHttp'))
+          }
         } finally {
-          setConfigLoading(false)
+          if (!cancelledRef?.current && reqSeq === guardReqSeqRef.current) {
+            setConfigLoading(false)
+          }
         }
       }, [profile, wsId, runtimeId, agentId, t])
 
       React.useEffect(() => {
-        if (profile && wsId) void loadGuard()
+        if (!profile || !wsId) return undefined
+        const cancelledRef = { current: false }
+        void loadGuard(cancelledRef)
+        return () => { cancelledRef.current = true }
       }, [profile, wsId, runtimeId, agentId, loadGuard])
 
-      const dirtyPatch = React.useMemo(() => {
-        if (!savedValues || !draftValues) return {}
+      const { dirtyPatch, invalidFields } = React.useMemo(() => {
+        if (!savedValues || !draftValues) return { dirtyPatch: {}, invalidFields: {} }
         const patch = {}
+        const invalid = {}
+        const durationRe = /^(?:\d+(?:\.\d+)?(?:h|m|s|ms))+$/
         for (const spec of GUARD_UI_FIELDS) {
           const cur = draftValues[spec.key]
           const orig = savedValues[spec.key]
@@ -3647,22 +3678,37 @@ body[data-ds-dark-theme] .mopheus-root {
             if (Boolean(cur) !== Boolean(orig)) patch[spec.key] = Boolean(cur)
           } else if (spec.kind === 'duration') {
             const curText = String(cur ?? '').trim()
-            if (curText !== String(orig ?? '')) patch[spec.key] = curText
+            if (curText !== String(orig ?? '')) {
+              if (!durationRe.test(curText)) invalid[spec.key] = true
+              else patch[spec.key] = curText
+            }
           } else {
             const curStr = String(cur ?? '').trim()
-            const curNum = curStr === '' ? NaN : Number(curStr)
-            if (curStr !== String(orig ?? '') && Number.isFinite(curNum)) {
-              patch[spec.key] = curNum
-            } else if (curStr === '' && String(orig ?? '') !== '') {
-              patch[spec.key] = cur
+            const origStr = String(orig ?? '')
+            if (curStr !== origStr) {
+              if (curStr === '') {
+                invalid[spec.key] = true
+                continue
+              }
+              const curNum = Number(curStr)
+              const minVal = spec.min !== undefined ? Number(spec.min) : 0
+              const maxVal = spec.max !== undefined ? Number(spec.max) : Infinity
+              const validType = spec.kind === 'int' ? Number.isInteger(curNum) : Number.isFinite(curNum)
+              if (!validType || curNum < minVal || curNum > maxVal) {
+                invalid[spec.key] = true
+              } else if (curNum !== Number(origStr)) {
+                patch[spec.key] = curNum
+              }
             }
           }
         }
-        return patch
+        return { dirtyPatch: patch, invalidFields: invalid }
       }, [savedValues, draftValues])
 
       const dirtyKeys = Object.keys(dirtyPatch)
+      const invalidKeys = Object.keys(invalidFields)
       const selectedAgentObj = targets.agents.find((a) => a.id === agentId) ?? null
+      const effectiveAgentId = runtimeId ? '' : agentId
 
       const cmdPreview = React.useMemo(() => {
         if (!profile || !wsId) return ''
@@ -3670,13 +3716,13 @@ body[data-ds-dark-theme] .mopheus-root {
         if (dirtyKeys.length === 0) {
           parts.push('get')
           if (runtimeId) parts.push('--runtime-id', runtimeId)
-          if (agentId) parts.push('--agent-id', agentId)
+          else if (effectiveAgentId) parts.push('--agent-id', effectiveAgentId)
           parts.push('-o', 'json')
           return parts.join(' ')
         }
         parts.push('set')
         if (runtimeId) parts.push('--runtime-id', runtimeId)
-        if (agentId) parts.push('--agent-id', agentId)
+        else if (effectiveAgentId) parts.push('--agent-id', effectiveAgentId)
         for (const spec of GUARD_UI_FIELDS) {
           if (!(spec.key in dirtyPatch)) continue
           const val = dirtyPatch[spec.key]
@@ -3684,17 +3730,25 @@ body[data-ds-dark-theme] .mopheus-root {
           else parts.push(spec.flag, String(val))
         }
         return parts.join(' ')
-      }, [profile, wsId, runtimeId, agentId, dirtyKeys, dirtyPatch])
+      }, [profile, wsId, runtimeId, effectiveAgentId, dirtyKeys, dirtyPatch])
 
-      const savePatch = async () => {
-        if (dirtyKeys.length === 0 || saving) return
+      const submitGuardMutation = async (payload, successKey) => {
+        if (saving) return
+        const reqSeq = guardReqSeqRef.current
         setSaving(true)
         setFeedback(null)
         try {
           const res = await request('/guard/config', {
             method: 'POST',
-            body: JSON.stringify({ profile, workspaceId: wsId, runtimeId, agentId, patch: dirtyPatch }),
+            body: JSON.stringify({
+              profile,
+              workspaceId: wsId,
+              runtimeId,
+              agentId: effectiveAgentId,
+              ...payload,
+            }),
           })
+          if (reqSeq !== guardReqSeqRef.current) return
           if (res?.ok !== true) {
             setFeedback({ ok: false, text: errorText(res, t) })
             return
@@ -3703,44 +3757,32 @@ body[data-ds-dark-theme] .mopheus-root {
             setSavedValues(res.values)
             setDraftValues({ ...res.values })
             setSources(res.sources ?? {})
+            setFeedback({ ok: true, text: t(successKey) })
           } else {
+            const expectedReloadSeq = guardReqSeqRef.current + 1
             await loadGuard()
+            if (guardReqSeqRef.current === expectedReloadSeq) {
+              setFeedback({ ok: true, text: t(successKey) })
+            }
           }
-          setFeedback({ ok: true, text: t('guardSaved') })
         } catch {
-          setFeedback({ ok: false, text: t('errHttp') })
+          if (reqSeq === guardReqSeqRef.current) {
+            setFeedback({ ok: false, text: t('errHttp') })
+          }
         } finally {
           setSaving(false)
         }
       }
 
+      const savePatch = async () => {
+        if (dirtyKeys.length === 0 || invalidKeys.length > 0 || saving) return
+        await submitGuardMutation({ patch: dirtyPatch }, 'guardSaved')
+      }
+
       const resetScope = async () => {
         if (saving) return
         setConfirmReset(false)
-        setSaving(true)
-        setFeedback(null)
-        try {
-          const res = await request('/guard/config', {
-            method: 'POST',
-            body: JSON.stringify({ profile, workspaceId: wsId, runtimeId, agentId, reset: true }),
-          })
-          if (res?.ok !== true) {
-            setFeedback({ ok: false, text: errorText(res, t) })
-            return
-          }
-          if (res.values) {
-            setSavedValues(res.values)
-            setDraftValues({ ...res.values })
-            setSources(res.sources ?? {})
-          } else {
-            await loadGuard()
-          }
-          setFeedback({ ok: true, text: t('guardResetDone') })
-        } catch {
-          setFeedback({ ok: false, text: t('errHttp') })
-        } finally {
-          setSaving(false)
-        }
+        await submitGuardMutation({ reset: true }, 'guardResetDone')
       }
 
       const visibleFields = GUARD_UI_FIELDS.filter((f) => showAdvanced || !f.advanced)
@@ -3794,7 +3836,12 @@ body[data-ds-dark-theme] .mopheus-root {
                     className: 'mopheus-pill-select',
                     value: runtimeId,
                     disabled: saving || targetsLoading,
-                    onChange: (e) => { setRuntimeId(e.target.value); setFeedback(null) },
+                    onChange: (e) => {
+                      const nextRt = e.target.value
+                      setRuntimeId(nextRt)
+                      if (nextRt !== '') setAgentId('')
+                      setFeedback(null)
+                    },
                   },
                     h('option', { value: '' }, t('guardAllRuntimes')),
                     targets.runtimes.map((rt) => h('option', { key: rt.id, value: rt.id },
@@ -3811,7 +3858,12 @@ body[data-ds-dark-theme] .mopheus-root {
                     className: 'mopheus-pill-select',
                     value: agentId,
                     disabled: saving || targetsLoading,
-                    onChange: (e) => { setAgentId(e.target.value); setFeedback(null) },
+                    onChange: (e) => {
+                      const nextAg = e.target.value
+                      setAgentId(nextAg)
+                      if (nextAg !== '') setRuntimeId('')
+                      setFeedback(null)
+                    },
                   },
                     h('option', { value: '' }, t('guardAllAgents')),
                     targets.agents.map((ag) => h('option', { key: ag.id, value: ag.id }, ag.name)),
@@ -3849,6 +3901,7 @@ body[data-ds-dark-theme] .mopheus-root {
                         h('div', { className: 'mopheus-guard-grid' },
                           visibleFields.map((spec) => {
                             const isDirty = spec.key in dirtyPatch
+                            const isInvalid = spec.key in invalidFields
                             const srcInfo = spec.sourceKey ? sources[spec.sourceKey] : null
                             const isOverride = srcInfo && srcInfo.tier && srcInfo.tier !== 'tier1_builtin'
                             const val = draftValues[spec.key]
@@ -3856,6 +3909,7 @@ body[data-ds-dark-theme] .mopheus-root {
                               key: spec.key,
                               className: 'mopheus-field',
                               'data-dirty': isDirty ? 'true' : 'false',
+                              'data-invalid': isInvalid ? 'true' : 'false',
                             },
                               h('div', { className: 'mopheus-field-head' },
                                 h('span', { className: 'mopheus-field-label' }, t(spec.labelKey)),
@@ -3905,17 +3959,21 @@ body[data-ds-dark-theme] .mopheus-root {
                           `${t('guardCmdPreview')}: ${cmdPreview}`,
                         ),
 
+                        invalidKeys.length > 0
+                          ? h('p', { role: 'alert', className: 'mopheus-error', style: { marginTop: '10px' } }, t('guardInvalidFields'))
+                          : null,
+
                         h('div', { className: 'mopheus-actions' },
                           h('button', {
                             type: 'button',
                             className: 'mopheus-btn mopheus-btn-primary',
-                            disabled: dirtyKeys.length === 0 || saving,
+                            disabled: dirtyKeys.length === 0 || invalidKeys.length > 0 || saving,
                             onClick: () => void savePatch(),
                           }, saving ? t('guardSaving') : `${t('guardSave')}${dirtyKeys.length > 0 ? ` (${dirtyKeys.length})` : ''}`),
                           h('button', {
                             type: 'button',
                             className: 'mopheus-btn',
-                            disabled: dirtyKeys.length === 0 || saving,
+                            disabled: (dirtyKeys.length === 0 && invalidKeys.length === 0) || saving,
                             onClick: () => {
                               setDraftValues({ ...savedValues })
                               setFeedback(null)
