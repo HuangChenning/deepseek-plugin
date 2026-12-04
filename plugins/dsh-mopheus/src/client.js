@@ -854,16 +854,33 @@ body[data-ds-dark-theme] .mopheus-root {
   display: flex;
   gap: 6px;
   padding: 0 4px;
+  height: 16px;
 }
 .mopheus-xlabel {
+  position: relative;
   flex: 1 1 0;
   min-width: 0;
-  text-align: center;
+  height: 16px;
+}
+.mopheus-xlabel-text {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
   font-size: 11px;
+  line-height: 16px;
   color: var(--mp-ink-muted);
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+}
+.mopheus-xlabel[data-align="start"] .mopheus-xlabel-text {
+  left: 0;
+  transform: none;
+}
+.mopheus-xlabel[data-align="end"] .mopheus-xlabel-text {
+  left: auto;
+  right: 0;
+  transform: none;
 }
 .mopheus-inspector {
   margin-top: 12px;
@@ -1979,10 +1996,17 @@ body[data-ds-dark-theme] .mopheus-root {
                   ),
                   h('div', { className: 'mopheus-xaxis' },
                     trendMode === 'models'
-                      ? data.bars.map((bar) => h('span', { key: bar.key, className: 'mopheus-xlabel' }, bar.label))
+                      ? data.bars.map((bar) => h('span', { key: bar.key, className: 'mopheus-xlabel' },
+                          h('span', { className: 'mopheus-xlabel-text' }, bar.label),
+                        ))
                       : data.dailySeries.map((day, idx) => {
-                          const show = data.dailySeries.length <= 10 || idx % 5 === 0 || idx === data.dailySeries.length - 1
-                          return h('span', { key: day.key, className: 'mopheus-xlabel' }, show ? shortMd(day.date) : '')
+                          const len = data.dailySeries.length
+                          const step = len <= 7 ? 1 : len <= 14 ? 2 : 4
+                          const show = len <= 7 || (idx % step === 0 && (len - 1 - idx >= 2 || idx === len - 1))
+                          const align = idx === 0 ? 'start' : idx === len - 1 ? 'end' : undefined
+                          return h('span', { key: day.key, className: 'mopheus-xlabel', 'data-align': align },
+                            show ? h('span', { className: 'mopheus-xlabel-text' }, shortMd(day.date)) : null,
+                          )
                         }),
                   ),
                 ),
