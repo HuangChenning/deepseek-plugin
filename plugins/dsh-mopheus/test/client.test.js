@@ -161,7 +161,10 @@ test('aggregateOverview keeps user attribution scoped to workspaces and builds a
     byWorkspace: {
       'ws-shared': {
         models: { '1d': {}, '7d': {}, '30d': {} },
-        daily: [],
+        daily: [
+          { date: '2026-06-10', input: 100e6, output: 20e6, cacheRead: 380e6, cacheWrite: 0, calls: 10, completed: 10, failed: 0, durationMs: 400 },
+          { date: '2026-12-01', input: 50e6, output: 10e6, cacheRead: 140e6, cacheWrite: 0, calls: 5, completed: 5, failed: 0, durationMs: 200 },
+        ],
         users: {
           '1d': [],
           '7d': [],
@@ -169,12 +172,18 @@ test('aggregateOverview keeps user attribution scoped to workspaces and builds a
             { userId: 'u-owner', userName: '李华', input: 500e6, output: 100e6, cacheRead: 4420e6, cacheWrite: 0, calls: 261, completed: 257, failed: 4, durationMs: 1000 },
             { userId: 'u-peer', userName: 'yibiao.zhang', input: 200e6, output: 30e6, cacheRead: 1420e6, cacheWrite: 0, calls: 35, completed: 29, failed: 6, durationMs: 500 },
           ],
+          all: [
+            { userId: 'u-owner', userName: '李华', input: 800e6, output: 150e6, cacheRead: 7050e6, cacheWrite: 0, calls: 410, completed: 400, failed: 10, durationMs: 2000 },
+          ],
         },
         agents: {
           '1d': [],
           '7d': [],
           '30d': [
             { agentId: 'a-shared', agentName: 'MES 企微收件智能体', ownerId: 'u-owner', input: 1000e6, output: 100e6, cacheRead: 9350e6, cacheWrite: 0, calls: 1009, completed: 936, failed: 73, durationMs: 2000 },
+          ],
+          all: [
+            { agentId: 'a-shared', agentName: 'MES 企微收件智能体', ownerId: 'u-owner', input: 1500e6, output: 150e6, cacheRead: 14350e6, cacheWrite: 0, calls: 1500, completed: 1400, failed: 100, durationMs: 3000 },
           ],
         },
       },
@@ -212,6 +221,12 @@ test('aggregateOverview keeps user attribution scoped to workspaces and builds a
   const sharedAgent = data.agents.find((a) => a.agentId === 'a-shared')
   assert.equal(sharedAgent.workspaceName, 'mes-knowledge')
   assert.equal(sharedAgent.tokens, 10450e6)
+
+  // 全量窗口应汇总 30 天之外的历史数据。
+  const allData = plugin.aggregateOverview(overview, '__all__', true, '30d', 'all', 'all', 'all', (key) => key)
+  assert.equal(allData.workspaceRankings.find((w) => w.id === 'ws-shared').tokens, 700e6)
+  assert.equal(allData.agents.find((a) => a.agentId === 'a-shared').tokens, 16000e6)
+  assert.equal(allData.users.find((u) => u.userId === 'u-owner').tokens, 8000e6)
 })
 
 test('OverviewTab keeps usage bars and heatmap while LeaderboardTab renders all three rankings', () => {
@@ -326,6 +341,7 @@ test('OverviewTab keeps usage bars and heatmap while LeaderboardTab renders all 
   assert.ok(leaderboardText.includes('wsLeaderboardTitle'))
   assert.ok(leaderboardText.includes('agentLeaderboardTitle'))
   assert.ok(leaderboardText.includes('leaderboardTitle'))
+  assert.ok(leaderboardText.includes('winAll'))
   assert.ok(!leaderboardText.includes('topAgentLabel'))
   assert.ok(!leaderboardText.includes('usageCardTitle'))
 })

@@ -16,6 +16,7 @@ test('buildDateWindows calculates inclusive local calendar boundaries', () => {
     from7d: '2026-11-28',
     from30d: '2026-11-05',
     fromHeatmap: '2026-07-04',
+    fromAll: '2020-01-01',
   })
 })
 
@@ -186,7 +187,9 @@ test('createOverviewFetcher aggregates multi-workspace telemetry and caches per 
   assert.equal(first.workspaces[1].partial, true)
   assert.equal(first.byWorkspace['ws-1'].models['1d']['deepseek-flash'].input, 100)
   assert.equal(first.byWorkspace['ws-1'].users['30d'][0].userName, 'Alice')
+  assert.equal(first.byWorkspace['ws-1'].users.all[0].userName, 'Alice')
   assert.equal(first.byWorkspace['ws-1'].agents['30d'][0].agentName, 'HelperBot')
+  assert.equal(first.byWorkspace['ws-1'].agents.all[0].agentName, 'HelperBot')
   assert.equal(first.byWorkspace['ws-1'].agents['30d'][0].ownerId, 'u1')
 
   const callsAfterFirst = calls.length

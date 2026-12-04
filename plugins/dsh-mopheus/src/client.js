@@ -65,6 +65,7 @@ window.__ModuleLoader__.load({
       win1d: 'Today',
       win7d: '7 days',
       win30d: '30 days',
+      winAll: 'All time',
       otherModels: 'Other',
       noTokenData: 'No token consumption in this window.',
       modelBreakdown: 'Model breakdown',
@@ -219,6 +220,7 @@ window.__ModuleLoader__.load({
       win1d: '当日',
       win7d: '近 7 天',
       win30d: '近 30 天',
+      winAll: '全量',
       otherModels: '其他',
       noTokenData: '该窗口暂无 Token 消耗记录。',
       modelBreakdown: '模型明细',
@@ -1684,11 +1686,13 @@ body[data-ds-dark-theme] .mopheus-root {
       const dailySeries = allDays.slice(-windowDayCount)
 
       const wsWinEnd = overview?.windows?.today ?? ''
-      const wsWinStart = wsWindow === '1d'
-        ? (overview?.windows?.today ?? '')
-        : wsWindow === '7d'
-          ? (overview?.windows?.from7d ?? '')
-          : (overview?.windows?.from30d ?? '')
+      const wsWinStart = wsWindow === 'all'
+        ? ''
+        : wsWindow === '1d'
+          ? (overview?.windows?.today ?? '')
+          : wsWindow === '7d'
+            ? (overview?.windows?.from7d ?? '')
+            : (overview?.windows?.from30d ?? '')
       const workspaceRankings = allWorkspaces.map((ws) => {
         const rows = byWs[ws.id]?.daily ?? []
         let input = 0
@@ -2423,6 +2427,21 @@ body[data-ds-dark-theme] .mopheus-root {
       const topUsers = sortedUsers.slice(0, 10)
       const maxUserTokens = Math.max(1, ...sortedUsers.map((u) => u.tokens))
 
+      const renderWindowSwitch = (activeWin, onChange) => h('div', { className: 'mopheus-seg', role: 'group' },
+        [
+          ['1d', 'win1d'],
+          ['7d', 'win7d'],
+          ['30d', 'win30d'],
+          ['all', 'winAll'],
+        ].map(([winKey, labelKey]) => h('button', {
+          key: winKey,
+          type: 'button',
+          className: 'mopheus-seg-btn',
+          'aria-pressed': activeWin === winKey,
+          onClick: () => onChange(winKey),
+        }, t(labelKey))),
+      )
+
       return h('div', { className: 'mopheus-shell', style: { margin: 0 } },
         data.kpi.partial
           ? h('div', { className: 'mopheus-card', role: 'status' },
@@ -2437,15 +2456,7 @@ body[data-ds-dark-theme] .mopheus-root {
               h('span', { className: 'mopheus-card-sub mopheus-num' }, String(sortedWorkspaces.length)),
             ),
             h('div', { className: 'mopheus-user-controls' },
-              h('div', { className: 'mopheus-seg', role: 'group' },
-                ['1d', '7d', '30d'].map((winKey) => h('button', {
-                  key: winKey,
-                  type: 'button',
-                  className: 'mopheus-seg-btn',
-                  'aria-pressed': wsWindow === winKey,
-                  onClick: () => setWsWindow(winKey),
-                }, t(winKey === '1d' ? 'win1d' : winKey === '7d' ? 'win7d' : 'win30d'))),
-              ),
+              renderWindowSwitch(wsWindow, setWsWindow),
               h('div', { className: 'mopheus-seg', role: 'group' },
                 [
                   ['tokens', 'colTokens'],
@@ -2522,15 +2533,7 @@ body[data-ds-dark-theme] .mopheus-root {
               ),
             ),
             h('div', { className: 'mopheus-user-controls' },
-              h('div', { className: 'mopheus-seg', role: 'group' },
-                ['1d', '7d', '30d'].map((winKey) => h('button', {
-                  key: winKey,
-                  type: 'button',
-                  className: 'mopheus-seg-btn',
-                  'aria-pressed': agentWindow === winKey,
-                  onClick: () => setAgentWindow(winKey),
-                }, t(winKey === '1d' ? 'win1d' : winKey === '7d' ? 'win7d' : 'win30d'))),
-              ),
+              renderWindowSwitch(agentWindow, setAgentWindow),
               h('div', { className: 'mopheus-seg', role: 'group' },
                 [
                   ['tokens', 'colTokens'],
@@ -2608,15 +2611,7 @@ body[data-ds-dark-theme] .mopheus-root {
               ),
             ),
             h('div', { className: 'mopheus-user-controls' },
-              h('div', { className: 'mopheus-seg', role: 'group' },
-                ['1d', '7d', '30d'].map((winKey) => h('button', {
-                  key: winKey,
-                  type: 'button',
-                  className: 'mopheus-seg-btn',
-                  'aria-pressed': userWindow === winKey,
-                  onClick: () => setUserWindow(winKey),
-                }, t(winKey === '1d' ? 'win1d' : winKey === '7d' ? 'win7d' : 'win30d'))),
-              ),
+              renderWindowSwitch(userWindow, setUserWindow),
               h('div', { className: 'mopheus-seg', role: 'group' },
                 [
                   ['tokens', 'colTokens'],

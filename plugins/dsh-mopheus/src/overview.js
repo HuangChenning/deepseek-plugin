@@ -9,6 +9,7 @@
 import { buildInvocation, runMorpheus, validateProfile } from './morpheus.js'
 
 export const DEFAULT_OVERVIEW_TTL_MS = 60_000
+export const ALL_TIME_START_DATE = '2020-01-01'
 const WORKSPACE_CONCURRENCY = 4
 
 /** 格式化本地自然日 `YYYY-MM-DD`，与 CLI `--from` / `--to` 一致。 */
@@ -31,6 +32,7 @@ export function buildDateWindows(now = new Date()) {
     from7d: formatLocalDate(daysAgo(now, 6)),
     from30d: formatLocalDate(daysAgo(now, 29)),
     fromHeatmap: formatLocalDate(daysAgo(now, 153)),
+    fromAll: ALL_TIME_START_DATE,
   }
 }
 
@@ -161,8 +163,8 @@ function emptyUsageSlice() {
   return {
     models: { '1d': {}, '7d': {}, '30d': {} },
     daily: [],
-    users: { '1d': [], '7d': [], '30d': [] },
-    agents: { '1d': [], '7d': [], '30d': [] },
+    users: { '1d': [], '7d': [], '30d': [], all: [] },
+    agents: { '1d': [], '7d': [], '30d': [], all: [] },
   }
 }
 
@@ -181,23 +183,27 @@ async function fetchWorkspaceSnapshot({ run, profile, workspace, windows }) {
     user1dRes,
     user7dRes,
     user30dRes,
+    userAllRes,
     agent1dRes,
     agent7dRes,
     agent30dRes,
+    agentAllRes,
   ] = await Promise.all([
     exec(['agent', 'list', '-o', 'json']),
     exec(['skill', 'list', '--per-page', '1', '-o', 'json']),
     exec(['job', 'list', '-o', 'json']),
-    exec(['usage', 'daily', '--from', windows.fromHeatmap, '--to', windows.today, '-o', 'json']),
+    exec(['usage', 'daily', '--from', windows.fromAll, '--to', windows.today, '-o', 'json']),
     exec(['usage', 'model', '--from', windows.today, '--to', windows.today, '-o', 'json']),
     exec(['usage', 'model', '--from', windows.from7d, '--to', windows.today, '-o', 'json']),
     exec(['usage', 'model', '--from', windows.from30d, '--to', windows.today, '-o', 'json']),
     exec(['usage', 'user', '--from', windows.today, '--to', windows.today, '-o', 'json']),
     exec(['usage', 'user', '--from', windows.from7d, '--to', windows.today, '-o', 'json']),
     exec(['usage', 'user', '--from', windows.from30d, '--to', windows.today, '-o', 'json']),
+    exec(['usage', 'user', '--from', windows.fromAll, '--to', windows.today, '-o', 'json']),
     exec(['usage', 'agent', '--from', windows.today, '--to', windows.today, '-o', 'json']),
     exec(['usage', 'agent', '--from', windows.from7d, '--to', windows.today, '-o', 'json']),
     exec(['usage', 'agent', '--from', windows.from30d, '--to', windows.today, '-o', 'json']),
+    exec(['usage', 'agent', '--from', windows.fromAll, '--to', windows.today, '-o', 'json']),
   ])
 
   const warnings = []
@@ -247,9 +253,11 @@ async function fetchWorkspaceSnapshot({ run, profile, workspace, windows }) {
   usage.users['1d'] = normalizeUsers(parseList(user1dRes, 'usage.user'))
   usage.users['7d'] = normalizeUsers(parseList(user7dRes, 'usage.user'))
   usage.users['30d'] = normalizeUsers(parseList(user30dRes, 'usage.user'))
+  usage.users.all = normalizeUsers(parseList(userAllRes, 'usage.user'))
   usage.agents['1d'] = normalizeAgentUsage(parseList(agent1dRes, 'usage.agent'), ownerByAgentId)
   usage.agents['7d'] = normalizeAgentUsage(parseList(agent7dRes, 'usage.agent'), ownerByAgentId)
   usage.agents['30d'] = normalizeAgentUsage(parseList(agent30dRes, 'usage.agent'), ownerByAgentId)
+  usage.agents.all = normalizeAgentUsage(parseList(agentAllRes, 'usage.agent'), ownerByAgentId)
 
   return {
     summary: {
