@@ -7,10 +7,13 @@ English | [简体中文](./README.zh-CN.md)
 </p>
 
 `deepseek-plugin` is a workspace for independently packaged DSH Web plugins.
-Its first plugin, `mes-plan-list`, shows MES implementation plans by date range
-and status, entirely through the `mes` CLI already installed on your machine.
+It currently includes two plugins: `mes-plan-list` (read-only MES
+implementation plans and overdue risk email reminders) and `dsh-mopheus`
+(a sidebar panel for switching `mopheus` CLI profiles and running commands).
 
-## First plugin: `mes-plan-list`
+## Plugins
+
+### `mes-plan-list` — MES implementation plans
 
 The plugin adds an **实施计划** entry to the DSH Web sidebar and serves a page at
 `/plugins/mes-plan-list` that sends same-origin queries to its local DSH Web
@@ -29,6 +32,19 @@ and confirmation. Nothing is ever sent in the background. See the
 [plugin README](./plugins/mes-plan-list/README.md#overdue-risk-email-reminders)
 for the SMTP, Keychain, and mapping setup.
 
+### `dsh-mopheus` — Mopheus CLI panel
+
+The plugin adds a **Mopheus** entry to the DSH Web sidebar. It lists local
+`mopheus` CLI profiles (`mopheus profile list`), remembers the selected profile
+in the browser (`localStorage`), and applies `--profile <selected>` to quick
+queries (workspaces, tickets, agents, projects, teams, skills, jobs, inbox,
+usage) or any typed `mopheus` subcommand.
+
+It also checks the published release manifest on demand or when opening the
+panel, and can run `mopheus upgrade` after inline confirmation. See
+[`plugins/dsh-mopheus/README.md`](./plugins/dsh-mopheus/README.md) for binary
+resolution, quoting rules, and configuration overrides.
+
 ## Local setup
 
 ### Prerequisites
@@ -36,10 +52,14 @@ for the SMTP, Keychain, and mapping setup.
 - **Node 24 or newer.** The plugin's cache uses the built-in `node:sqlite`
   module, which older releases do not have. Development and CI both run 24.
 - **pnpm**, for `pnpm register` and the tests.
-- **DSH** with a `web` profile — run `dsh --profile web` once if you have never
-  started it, so the profile exists.
-- **The `mes` CLI**, authenticated. Check with `mes auth status`; the plugin
-  shows a banner and refuses to return data when it is not logged in.
+- **DSH** with a `web` profile (or another target profile such as `desktop`) —
+  run `dsh --profile web` once if you have never started it, so the profile
+  exists.
+- **For `mes-plan-list`: the `mes` CLI**, authenticated. Check with
+  `mes auth status`; the plugin shows a banner and refuses to return data when
+  it is not logged in.
+- **For `dsh-mopheus`: the `mopheus` CLI**, installed and signed in. Check with
+  `mopheus profile list` and `mopheus config show`.
 
 ### Install
 
@@ -51,18 +71,20 @@ pnpm register
 ```
 
 Run both from the repository root. This is a pnpm workspace, so `pnpm install`
-there is what installs the plugin's own dependencies; running it inside
-`plugins/mes-plan-list` does not.
+there is what installs each plugin's dependencies; running it inside a plugin
+directory does not.
 
 `pnpm register` does not install anything. Skip `pnpm install` and DSH fails to
-boot with `Cannot find package 'exceljs'`, because the plugin's modules import
-their dependencies at load time.
+load `mes-plan-list` (`Cannot find package '@deepseek-ai/schemastery'`), while
+missing lazy dependencies (`exceljs`, `nodemailer`) break mail mapping or
+sending when used.
 
-`pnpm register` writes the profile's dependency entry, its
+`pnpm register` writes each workspace plugin's dependency entry, its
 `dsh.profile.bundles` entry — which is what makes DSH load the plugin at all —
-and the `node_modules` symlink. It is idempotent, and it avoids `dsh plugin
-add`'s full-profile pnpm install, which fails whenever any unrelated package in
-the profile trips a supply-chain policy.
+and the `node_modules` symlink (pass `pnpm register -- desktop` to target another
+profile). It is idempotent, and it avoids `dsh plugin add`'s full-profile pnpm
+install, which fails whenever any unrelated package in the profile trips a
+supply-chain policy.
 
 Run the workspace tests, then start DSH Web:
 
@@ -71,9 +93,9 @@ pnpm test
 dsh --profile web --no-open
 ```
 
-Open <http://127.0.0.1:3080> and click **实施计划** in the sidebar. Submitting
-the form uses your local MES CLI; this repository does not include or claim a
-real MES plan query result.
+Open <http://127.0.0.1:3080> and click **实施计划** or **Mopheus** in the
+sidebar. Queries and commands run against your local CLIs; this repository does
+not include or claim real MES or Mopheus data.
 
 ### Updating
 
@@ -120,7 +142,7 @@ HTTPS URL, so this bridge is not needed again.
 Query results are cached in a per-machine SQLite database at
 `~/.dsh/storages/mes-plan-list/plans.db`, created on your first query. It never
 leaves your machine and is not part of this repository. The plugin's settings
-panel shows what it covers and can clear it.
+page shows the cached row count and can clear it.
 
 Email reminder data — SMTP settings, executor address mappings, and send
 history — lives in a **separate** database at
@@ -158,7 +180,8 @@ the cache, which holds the whole window.
 .
 ├── assets/readme/          # Repository README visuals
 ├── plugins/
-│   └── mes-plan-list/      # Package, patch, source, tests, and usage notes
+│   ├── dsh-mopheus/        # Mopheus CLI panel plugin, tests, and locales
+│   └── mes-plan-list/      # MES plan list & mail reminder plugin, tests, and notes
 ├── scripts/                # Profile registration
 ├── CHANGELOG.md
 ├── package.json
@@ -169,7 +192,9 @@ Each plugin owns its dependencies, source, tests, patch configuration, and
 README. The root package coordinates workspace-wide commands; a shared package
 is deferred until two plugins have a stable, tested common need.
 
-## Read-only safety boundary
+## Safety boundaries
+
+### `mes-plan-list` (read-only)
 
 `mes-plan-list` does not create, update, delete, export, or otherwise modify
 MES plans. The host validates the allowed fields and calls the local `mes`
@@ -182,7 +207,18 @@ never closes a plan or reads a mailbox. Every send requires a preview and an
 explicit confirmation, and the server re-checks each plan's status against MES
 immediately before the first message leaves.
 
-See [CHANGELOG.md](./CHANGELOG.md) for the release history, and
-[`plugins/mes-plan-list/README.md`](./plugins/mes-plan-list/README.md) for the
-plugin-specific workflow — settings, login state, CLI updates, and how the
-cache decides what to re-fetch.
+### `dsh-mopheus` (can mutate Mopheus resources)
+
+`dsh-mopheus` passes parsed argument arrays directly to `execFile` without a
+shell, rejects `--profile` inside typed command text, enforces same-origin
+`application/json` POST requests, and gates `mopheus upgrade` behind inline
+confirmation. However, any subcommand supported by `mopheus`—including commands
+that create, update, or delete Mopheus resources—can be executed through the
+panel, and `config show -o json` prints tokens. Treat it like a local terminal
+and do not expose the DSH port to a network.
+
+See [CHANGELOG.md](./CHANGELOG.md) for the release history,
+[`plugins/mes-plan-list/README.md`](./plugins/mes-plan-list/README.md) for
+`mes-plan-list` details, and
+[`plugins/dsh-mopheus/README.md`](./plugins/dsh-mopheus/README.md) for
+`dsh-mopheus` details.
