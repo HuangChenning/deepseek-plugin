@@ -107,6 +107,27 @@ window.__ModuleLoader__.load({
       colDuration: 'Duration',
       tokenSplitDirect: 'In/Out',
       tokenSplitCache: 'Cache',
+      taskSyncBanner: 'Background incremental task sync is running ({count} cached). Daily model stacks and cross-analytics will update automatically.',
+      taskInsightsTitle: 'Task & cross-dimension insights',
+      taskInsightsSub: 'Exact per-task usage aggregation · {count} tasks in window',
+      taskInsightsEmpty: 'No synced task details in this window yet.',
+      insightSourcesLabel: 'Trigger mix',
+      insightFailedLabel: 'Failed task tokens',
+      insightAvgDurLabel: 'Avg task duration',
+      insightResourceLabel: 'Peak memory / Disk I/O',
+      triggerMember: 'Member',
+      triggerScheduled: 'Scheduled',
+      triggerSubtask: 'Subtask',
+      agentCallersLabel: 'Top caller',
+      userAgentMatrixTitle: 'User × Agent × Model (Top 10)',
+      topTasksTitle: 'Top expensive tickets & tasks (Top 10)',
+      colPrimaryModel: 'Model',
+      colAvgDuration: 'Avg dur',
+      colPeakMem: 'Peak mem',
+      colDiskWrite: 'Disk write',
+      taskStatusDone: 'Done',
+      taskStatusFailed: 'Failed',
+      taskUntitled: 'Untitled agent task',
       sortDesc: '↓',
       sortAsc: '↑',
       running: 'Running…',
@@ -266,6 +287,27 @@ window.__ModuleLoader__.load({
       colDuration: '耗时',
       tokenSplitDirect: '输入/输出',
       tokenSplitCache: '缓存',
+      taskSyncBanner: '任务明细后台增量同步中（已缓存 {count} 条），完成后将自动升级分模型每日趋势与交叉明细。',
+      taskInsightsTitle: '任务与交叉明细洞察',
+      taskInsightsSub: '基于单任务 × 模型明细精确统计 · 本窗口 {count} 条任务',
+      taskInsightsEmpty: '该窗口暂无已同步的任务明细记录。',
+      insightSourcesLabel: '触发来源分布',
+      insightFailedLabel: '失败任务损耗',
+      insightAvgDurLabel: '单任务均耗时',
+      insightResourceLabel: '内存峰值 / 磁盘写入',
+      triggerMember: '人工',
+      triggerScheduled: '定时',
+      triggerSubtask: '子任务',
+      agentCallersLabel: '主力调用',
+      userAgentMatrixTitle: '人 × 智能体 × 模型 精确归因（Top 10）',
+      topTasksTitle: '高消耗工单 / 任务与资源明细（Top 10）',
+      colPrimaryModel: '主模型',
+      colAvgDuration: '均耗时',
+      colPeakMem: '峰值内存',
+      colDiskWrite: '磁盘写入',
+      taskStatusDone: '成功',
+      taskStatusFailed: '失败',
+      taskUntitled: '无工单标题任务',
       sortDesc: '↓',
       sortAsc: '↑',
       running: '执行中…',
@@ -1262,6 +1304,48 @@ body[data-ds-dark-theme] .mopheus-root {
   font-size: 11px;
   font-variant-numeric: tabular-nums;
 }
+.mopheus-insight-kpis {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+@media (max-width: 920px) {
+  .mopheus-insight-kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.mopheus-insight-subhead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 14px 0 8px;
+}
+.mopheus-insight-subhead h3 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--mp-ink);
+}
+.mopheus-badge-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--mp-border);
+  background: var(--mp-card);
+  color: var(--mp-ink-muted);
+  font-size: 11px;
+  font-weight: 500;
+}
+.mopheus-badge-pill[data-tone="danger"] {
+  border-color: color-mix(in srgb, var(--mp-rose) 48%, transparent);
+  color: var(--mp-rose);
+}
+.mopheus-badge-pill[data-tone="ok"] {
+  border-color: color-mix(in srgb, var(--mp-emerald) 48%, transparent);
+  color: var(--mp-emerald);
+}
 .mopheus-num {
   font-family: var(--dsw-font-mono, var(--dsw-font-family-mono, ui-monospace, SFMono-Regular, Menlo, monospace));
   font-variant-numeric: tabular-nums;
@@ -1495,6 +1579,14 @@ body[data-ds-dark-theme] .mopheus-root {
       return `${(total / 3_600_000).toFixed(1)}h`
     }
 
+    function formatBytes(bytes) {
+      const n = Math.max(0, Number(bytes) || 0)
+      if (n >= 1024 ** 3) return `${(n / (1024 ** 3)).toFixed(2)} GB`
+      if (n >= 1024 ** 2) return `${(n / (1024 ** 2)).toFixed(1)} MB`
+      if (n >= 1024) return `${(n / 1024).toFixed(0)} KB`
+      return `${Math.round(n)} B`
+    }
+
     function tokenTotal(entry, includeCache) {
       if (!entry) return 0
       const base = (entry.input ?? 0) + (entry.output ?? 0)
@@ -1518,7 +1610,7 @@ body[data-ds-dark-theme] .mopheus-root {
       return parts.length === 3 ? `${parts[1]}/${parts[2]}` : iso
     }
 
-    function aggregateOverview(overview, workspaceFilter, includeCache, usageWindow, wsWindow, agentWindow, userWindow, t) {
+    function aggregateOverview(overview, workspaceFilter, includeCache, usageWindow, wsWindow, agentWindow, userWindow, t, insightWindow = '30d') {
       const allWorkspaces = Array.isArray(overview?.workspaces) ? overview.workspaces : []
       const targetWorkspaces = workspaceFilter === '__all__'
         ? allWorkspaces
@@ -1905,6 +1997,148 @@ body[data-ds-dark-theme] .mopheus-root {
         }
       })
 
+      const userNameById = new Map()
+      for (const ws of allWorkspaces) {
+        for (const winKey of ['all', '30d', '7d', '1d']) {
+          for (const u of byWs[ws.id]?.users?.[winKey] ?? []) {
+            if (u?.userId && u?.userName && !userNameById.has(u.userId)) {
+              userNameById.set(u.userId, u.userName)
+            }
+          }
+        }
+      }
+      const resolveUserName = (userId) => (
+        userId ? (userNameById.get(userId) ?? userId.slice(0, 8)) : t('triggerScheduled')
+      )
+
+      const insightSummary = {
+        taskCount: 0,
+        completedCount: 0,
+        failedCount: 0,
+        failedTokens: 0,
+        totalDurationMs: 0,
+        maxPeakMemoryBytes: 0,
+        totalReadBytes: 0,
+        totalWriteBytes: 0,
+        sources: {
+          member: { calls: 0, tokens: 0 },
+          scheduled: { calls: 0, tokens: 0 },
+          subtask: { calls: 0, tokens: 0 },
+        },
+      }
+      const userAgentRows = []
+      const topTaskRows = []
+
+      for (const ws of targetWorkspaces) {
+        const slice = byWs[ws.id]?.taskInsights?.[insightWindow]
+        if (!slice) continue
+        const s = slice.summary ?? {}
+        insightSummary.taskCount += s.taskCount ?? 0
+        insightSummary.completedCount += s.completedCount ?? 0
+        insightSummary.failedCount += s.failedCount ?? 0
+        insightSummary.failedTokens += tokenTotal({
+          input: s.failedInput ?? 0,
+          output: s.failedOutput ?? 0,
+          cacheRead: s.failedCacheRead ?? 0,
+          cacheWrite: s.failedCacheWrite ?? 0,
+        }, includeCache)
+        insightSummary.totalDurationMs += s.totalDurationMs ?? 0
+        if ((s.maxPeakMemoryBytes ?? 0) > insightSummary.maxPeakMemoryBytes) {
+          insightSummary.maxPeakMemoryBytes = s.maxPeakMemoryBytes ?? 0
+        }
+        insightSummary.totalReadBytes += s.totalReadBytes ?? 0
+        insightSummary.totalWriteBytes += s.totalWriteBytes ?? 0
+        for (const srcKey of ['member', 'scheduled', 'subtask']) {
+          const src = s.sources?.[srcKey]
+          if (!src) continue
+          insightSummary.sources[srcKey].calls += src.calls ?? 0
+          insightSummary.sources[srcKey].tokens += tokenTotal(src, includeCache)
+        }
+
+        for (const ua of slice.userAgents ?? []) {
+          const tokens = tokenTotal(ua, includeCache)
+          if (tokens <= 0 && (ua.calls ?? 0) <= 0) continue
+          let primaryModel = ''
+          let bestModelVal = -1
+          for (const [mName, mStats] of Object.entries(ua.models ?? {})) {
+            const val = tokenTotal(mStats, includeCache)
+            if (val > bestModelVal) {
+              bestModelVal = val
+              primaryModel = mName
+            }
+          }
+          const finished = (ua.completed ?? 0) + (ua.failed ?? 0)
+          userAgentRows.push({
+            key: `${ws.id}:${ua.userId}:${ua.agentId}`,
+            userId: ua.userId,
+            userName: resolveUserName(ua.userId),
+            agentId: ua.agentId,
+            agentName: ua.agentName,
+            workspaceId: ws.id,
+            workspaceName: ws.name,
+            calls: ua.calls ?? 0,
+            successRate: finished > 0 ? ua.completed / finished : null,
+            avgDurationMs: (ua.calls ?? 0) > 0 ? Math.round((ua.durationMs ?? 0) / ua.calls) : 0,
+            tokens,
+            inputOutput: (ua.input ?? 0) + (ua.output ?? 0),
+            cache: (ua.cacheRead ?? 0) + (ua.cacheWrite ?? 0),
+            primaryModel,
+          })
+        }
+
+        for (const task of slice.topTasks ?? []) {
+          const tokens = tokenTotal(task, includeCache)
+          topTaskRows.push({
+            key: `${ws.id}:${task.id}`,
+            id: task.id,
+            agentName: task.agentName,
+            workspaceName: ws.name,
+            userName: resolveUserName(task.userId),
+            ticketNumber: task.ticketNumber ?? null,
+            ticketTitle: task.ticketTitle ?? '',
+            status: task.status ?? '',
+            triggerSource: task.triggerSource ?? 'member',
+            runtimeName: task.runtimeName ?? '',
+            primaryModel: task.primaryModel ?? '',
+            durationMs: task.durationMs ?? 0,
+            peakMemoryBytes: task.peakMemoryBytes ?? 0,
+            writeBytes: task.writeBytes ?? 0,
+            tokens,
+            inputOutput: (task.input ?? 0) + (task.output ?? 0),
+            cache: (task.cacheRead ?? 0) + (task.cacheWrite ?? 0),
+          })
+        }
+      }
+
+      userAgentRows.sort((a, b) => b.tokens - a.tokens)
+      topTaskRows.sort((a, b) => b.tokens - a.tokens)
+
+      const agentCallerMap = new Map()
+      if (agentWindow !== 'all') {
+        for (const ws of targetWorkspaces) {
+          const slice = byWs[ws.id]?.taskInsights?.[agentWindow]
+          if (!slice) continue
+          for (const ua of slice.userAgents ?? []) {
+            const tokens = tokenTotal(ua, includeCache)
+            if ((ua.calls ?? 0) <= 0 && tokens <= 0) continue
+            const mapKey = `${ws.id}:${ua.agentId}`
+            const entry = agentCallerMap.get(mapKey) ?? {
+              memberCalls: 0,
+              scheduledCalls: 0,
+              topCallerName: '',
+              topCallerTokens: -1,
+            }
+            if (ua.triggerSource === 'scheduled') entry.scheduledCalls += ua.calls ?? 0
+            else entry.memberCalls += ua.calls ?? 0
+            if (ua.userId && tokens > entry.topCallerTokens) {
+              entry.topCallerTokens = tokens
+              entry.topCallerName = resolveUserName(ua.userId)
+            }
+            agentCallerMap.set(mapKey, entry)
+          }
+        }
+      }
+
       return {
         kpi,
         bars,
@@ -1925,6 +2159,12 @@ body[data-ds-dark-theme] .mopheus-root {
         workspaceRankings,
         agents,
         users,
+        agentCallerMap,
+        insights: {
+          summary: insightSummary,
+          userAgents: userAgentRows.slice(0, 10),
+          topTasks: topTaskRows.slice(0, 10),
+        },
       }
     }
 
@@ -2109,6 +2349,14 @@ body[data-ds-dark-theme] .mopheus-root {
         data.kpi.partial
           ? h('div', { className: 'mopheus-card', role: 'status' },
               h('p', { className: 'mopheus-warn' }, t('partialWarning')),
+            )
+          : null,
+
+        overview?.taskSync?.syncing === true
+          ? h('div', { className: 'mopheus-card', role: 'status' },
+              h('p', { className: 'mopheus-muted' },
+                t('taskSyncBanner').replace('{count}', String(overview.taskSync.cachedTasks ?? 0)),
+              ),
             )
           : null,
 
@@ -2543,11 +2791,12 @@ body[data-ds-dark-theme] .mopheus-root {
       const [agentSortDir, setAgentSortDir] = React.useState('desc')
       const [sortKey, setSortKey] = React.useState('tokens')
       const [sortDir, setSortDir] = React.useState('desc')
+      const [insightWindow, setInsightWindow] = React.useState('30d')
 
       const guard = renderOverviewGuard(overview, overviewLoading, overviewError, onRetry, t)
       if (guard !== null) return guard
 
-      const data = aggregateOverview(overview, workspaceFilter, includeCache, '30d', wsWindow, agentWindow, userWindow, t)
+      const data = aggregateOverview(overview, workspaceFilter, includeCache, '30d', wsWindow, agentWindow, userWindow, t, insightWindow)
 
       const toggleWsSort = (key) => {
         if (wsSortKey === key) setWsSortDir((d) => (d === 'desc' ? 'asc' : 'desc'))
@@ -2595,6 +2844,11 @@ body[data-ds-dark-theme] .mopheus-root {
       })
       const topUsers = sortedUsers.slice(0, 10)
       const maxUserTokens = Math.max(1, ...sortedUsers.map((u) => u.tokens))
+      const maxUserAgentTokens = Math.max(1, ...data.insights.userAgents.map((ua) => ua.tokens))
+      const insightSum = data.insights.summary
+      const insightTotalTokens = insightSum.sources.member.tokens + insightSum.sources.scheduled.tokens + insightSum.sources.subtask.tokens
+      const insightAvgDurationMs = insightSum.taskCount > 0 ? Math.round(insightSum.totalDurationMs / insightSum.taskCount) : 0
+      const insightFailPct = insightTotalTokens > 0 ? (insightSum.failedTokens / insightTotalTokens) * 100 : 0
 
       const renderWindowSwitch = (activeWin, onChange) => h('div', { className: 'mopheus-seg', role: 'group' },
         [
@@ -2615,6 +2869,14 @@ body[data-ds-dark-theme] .mopheus-root {
         data.kpi.partial
           ? h('div', { className: 'mopheus-card', role: 'status' },
               h('p', { className: 'mopheus-warn' }, t('partialWarning')),
+            )
+          : null,
+
+        overview?.taskSync?.syncing === true
+          ? h('div', { className: 'mopheus-card', role: 'status' },
+              h('p', { className: 'mopheus-muted' },
+                t('taskSyncBanner').replace('{count}', String(overview.taskSync.cachedTasks ?? 0)),
+              ),
             )
           : null,
 
@@ -2766,6 +3028,21 @@ body[data-ds-dark-theme] .mopheus-root {
                         h('span', { className: 'mopheus-attrib-name' }, ag.workspaceName),
                       ),
                     ),
+                    (() => {
+                      const caller = data.agentCallerMap.get(ag.key)
+                      if (!caller) return null
+                      return h('div', { className: 'mopheus-attrib-item' },
+                        h('div', { className: 'mopheus-attrib-head' },
+                          h('span', { className: 'mopheus-attrib-label' }, t('agentCallersLabel')),
+                          caller.topCallerName
+                            ? h('span', { className: 'mopheus-attrib-tag' }, `${caller.topCallerName} (${formatCompact(caller.topCallerTokens)})`)
+                            : null,
+                        ),
+                        h('div', { className: 'mopheus-attrib-name' },
+                          `${t('triggerMember')} ${caller.memberCalls} · ${t('triggerScheduled')} ${caller.scheduledCalls}`,
+                        ),
+                      )
+                    })(),
                   ),
                 )),
               ),
@@ -2852,6 +3129,165 @@ body[data-ds-dark-theme] .mopheus-root {
                       )
                     : null,
                 )),
+              ),
+        ),
+
+        h('section', { className: 'mopheus-card' },
+          h('div', { className: 'mopheus-card-head' },
+            h('div', null,
+              h('h2', { className: 'mopheus-card-title' }, t('taskInsightsTitle')),
+              h('p', { className: 'mopheus-card-sub' }, t('taskInsightsSub').replace('{count}', insightSum.taskCount.toLocaleString())),
+            ),
+            h('div', { className: 'mopheus-seg', role: 'group' },
+              [
+                ['1d', 'win1d'],
+                ['7d', 'win7d'],
+                ['30d', 'win30d'],
+              ].map(([winKey, labelKey]) => h('button', {
+                key: winKey,
+                type: 'button',
+                className: 'mopheus-seg-btn',
+                'aria-pressed': insightWindow === winKey,
+                onClick: () => setInsightWindow(winKey),
+              }, t(labelKey))),
+            ),
+          ),
+
+          insightSum.taskCount === 0
+            ? h('p', { className: 'mopheus-muted' }, t('taskInsightsEmpty'))
+            : h('div', null,
+                h('div', { className: 'mopheus-insight-kpis' },
+                  h('div', { className: 'mopheus-kpi-card', 'data-tone': 'blue' },
+                    h('div', { className: 'mopheus-kpi-label' }, t('insightSourcesLabel')),
+                    h('div', { className: 'mopheus-kpi-value', style: { fontSize: '18px' } },
+                      `${t('triggerMember')} ${insightSum.sources.member.calls} · ${t('triggerScheduled')} ${insightSum.sources.scheduled.calls}`,
+                    ),
+                    h('div', { className: 'mopheus-kpi-sub mopheus-num' },
+                      `${t('triggerSubtask')} ${insightSum.sources.subtask.calls} · ${t('triggerMember')} ${formatCompact(insightSum.sources.member.tokens)}`,
+                    ),
+                  ),
+                  h('div', { className: 'mopheus-kpi-card', 'data-tone': 'amber' },
+                    h('div', { className: 'mopheus-kpi-label' }, t('insightFailedLabel')),
+                    h('div', { className: 'mopheus-kpi-value', style: { fontSize: '18px' } }, formatCompact(insightSum.failedTokens)),
+                    h('div', { className: 'mopheus-kpi-sub mopheus-num' },
+                      `${insightSum.failedCount} / ${insightSum.taskCount} (${insightFailPct.toFixed(1)}%)`,
+                    ),
+                  ),
+                  h('div', { className: 'mopheus-kpi-card', 'data-tone': 'violet' },
+                    h('div', { className: 'mopheus-kpi-label' }, t('insightAvgDurLabel')),
+                    h('div', { className: 'mopheus-kpi-value', style: { fontSize: '18px' } }, formatDuration(insightAvgDurationMs)),
+                    h('div', { className: 'mopheus-kpi-sub mopheus-num' },
+                      `${t('taskStatusDone')} ${insightSum.completedCount} / ${insightSum.taskCount}`,
+                    ),
+                  ),
+                  h('div', { className: 'mopheus-kpi-card', 'data-tone': 'emerald' },
+                    h('div', { className: 'mopheus-kpi-label' }, t('insightResourceLabel')),
+                    h('div', { className: 'mopheus-kpi-value', style: { fontSize: '18px' } }, formatBytes(insightSum.maxPeakMemoryBytes)),
+                    h('div', { className: 'mopheus-kpi-sub mopheus-num' },
+                      `${t('colDiskWrite')}: ${formatBytes(insightSum.totalWriteBytes)}`,
+                    ),
+                  ),
+                ),
+
+                data.insights.userAgents.length > 0
+                  ? h('div', null,
+                      h('div', { className: 'mopheus-insight-subhead' },
+                        h('h3', null, t('userAgentMatrixTitle')),
+                      ),
+                      h('div', { className: 'mopheus-user-grid' },
+                        data.insights.userAgents.map((ua, idx) => h('article', { key: ua.key, className: 'mopheus-user-card' },
+                          h('div', { className: 'mopheus-user-head mopheus-agent-head' },
+                            h('div', { className: 'mopheus-user-id' },
+                              h('span', { className: idx < 3 ? `mopheus-rank mopheus-rank-${idx + 1}` : 'mopheus-rank' }, `#${idx + 1}`),
+                              h('span', { className: 'mopheus-agent-name', title: `${ua.userName} → ${ua.agentName}` }, `${ua.userName} → ${ua.agentName}`),
+                            ),
+                            h('span', { className: 'mopheus-user-tokens mopheus-num', title: ua.tokens.toLocaleString() }, formatCompact(ua.tokens)),
+                          ),
+                          h('div', { className: 'mopheus-token-bar-bg' },
+                            h('div', {
+                              className: 'mopheus-token-bar-fill',
+                              style: { width: `${Math.max(4, Math.round((ua.tokens / maxUserAgentTokens) * 100))}%` },
+                            }),
+                          ),
+                          h('div', { className: 'mopheus-user-stats' },
+                            h('div', { className: 'mopheus-mini-stat' },
+                              h('span', { className: 'mopheus-mini-label' }, t('colCalls')),
+                              h('span', { className: 'mopheus-mini-value' }, ua.calls.toLocaleString()),
+                            ),
+                            h('div', { className: 'mopheus-mini-stat' },
+                              h('span', { className: 'mopheus-mini-label' }, t('colSuccessRate')),
+                              h('span', { className: 'mopheus-mini-value' },
+                                ua.successRate === null ? '—' : `${(ua.successRate * 100).toFixed(1)}%`,
+                              ),
+                            ),
+                            h('div', { className: 'mopheus-mini-stat' },
+                              h('span', { className: 'mopheus-mini-label' }, t('colAvgDuration')),
+                              h('span', { className: 'mopheus-mini-value' }, formatDuration(ua.avgDurationMs)),
+                            ),
+                          ),
+                          h('div', { className: 'mopheus-user-split' },
+                            h('span', null, `${t('colPrimaryModel')}: ${ua.primaryModel || '—'}`),
+                            h('span', null, ua.workspaceName),
+                          ),
+                        )),
+                      ),
+                    )
+                  : null,
+
+                data.insights.topTasks.length > 0
+                  ? h('div', null,
+                      h('div', { className: 'mopheus-insight-subhead' },
+                        h('h3', null, t('topTasksTitle')),
+                      ),
+                      h('div', { className: 'mopheus-user-grid' },
+                        data.insights.topTasks.map((task, idx) => {
+                          const title = task.ticketNumber !== null && task.ticketTitle !== ''
+                            ? `#${task.ticketNumber} ${task.ticketTitle}`
+                            : (task.ticketTitle || t('taskUntitled'))
+                          const trigLabel = task.triggerSource === 'scheduled'
+                            ? t('triggerScheduled')
+                            : task.triggerSource === 'subtask'
+                              ? t('triggerSubtask')
+                              : t('triggerMember')
+                          return h('article', { key: task.key, className: 'mopheus-user-card' },
+                            h('div', { className: 'mopheus-user-head mopheus-agent-head' },
+                              h('div', { className: 'mopheus-user-id' },
+                                h('span', { className: idx < 3 ? `mopheus-rank mopheus-rank-${idx + 1}` : 'mopheus-rank' }, `#${idx + 1}`),
+                                h('span', { className: 'mopheus-agent-name', title }, title),
+                              ),
+                              h('span', { className: 'mopheus-user-tokens mopheus-num', title: task.tokens.toLocaleString() }, formatCompact(task.tokens)),
+                            ),
+                            h('div', { className: 'mopheus-row' },
+                              h('span', {
+                                className: 'mopheus-badge-pill',
+                                'data-tone': task.status === 'failed' ? 'danger' : (task.status === 'completed' ? 'ok' : undefined),
+                              }, task.status === 'failed' ? t('taskStatusFailed') : (task.status === 'completed' ? t('taskStatusDone') : task.status || '—')),
+                              h('span', { className: 'mopheus-badge-pill' }, trigLabel),
+                              task.primaryModel ? h('span', { className: 'mopheus-badge-pill' }, task.primaryModel) : null,
+                            ),
+                            h('div', { className: 'mopheus-user-stats' },
+                              h('div', { className: 'mopheus-mini-stat' },
+                                h('span', { className: 'mopheus-mini-label' }, t('colDuration')),
+                                h('span', { className: 'mopheus-mini-value' }, formatDuration(task.durationMs)),
+                              ),
+                              h('div', { className: 'mopheus-mini-stat' },
+                                h('span', { className: 'mopheus-mini-label' }, t('colPeakMem')),
+                                h('span', { className: 'mopheus-mini-value' }, formatBytes(task.peakMemoryBytes)),
+                              ),
+                              h('div', { className: 'mopheus-mini-stat' },
+                                h('span', { className: 'mopheus-mini-label' }, t('colDiskWrite')),
+                                h('span', { className: 'mopheus-mini-value' }, formatBytes(task.writeBytes)),
+                              ),
+                            ),
+                            h('div', { className: 'mopheus-user-split' },
+                              h('span', null, `${task.userName} · ${task.agentName}`),
+                              h('span', null, task.workspaceName),
+                            ),
+                          )
+                        }),
+                      ),
+                    )
+                  : null,
               ),
         ),
       )

@@ -172,6 +172,7 @@ function emptyUsageSlice() {
     daily: [],
     dailyModels: null,
     hourly: [],
+    taskInsights: null,
     users: { '1d': [], '7d': [], '30d': [], all: [] },
     agents: { '1d': [], '7d': [], '30d': [], all: [] },
   }
@@ -338,6 +339,23 @@ export function createOverviewFetcher({
     return pairs
   }
 
+  function buildAgentNameMap(byWorkspace, workspaceId) {
+    const map = new Map()
+    const lists = [
+      byWorkspace[workspaceId]?.agents?.all ?? [],
+      byWorkspace[workspaceId]?.agents?.['30d'] ?? [],
+      byWorkspace[workspaceId]?.agents?.['1d'] ?? [],
+    ]
+    for (const rows of lists) {
+      for (const ag of rows) {
+        if (ag?.agentId && ag?.agentName && !map.has(ag.agentId)) {
+          map.set(ag.agentId, ag.agentName)
+        }
+      }
+    }
+    return map
+  }
+
   function applyCachedTasksToByWorkspace(taskCache, workspaces, byWorkspace, windows) {
     for (const ws of workspaces) {
       const active30d = (byWorkspace[ws.id]?.agents?.['30d'] ?? [])
@@ -347,11 +365,14 @@ export function createOverviewFetcher({
         cache: taskCache,
         workspaceId: ws.id,
         today: windows.today,
+        from7d: windows.from7d,
         from30d: windows.from30d,
         synced30dComplete,
+        agentNameById: buildAgentNameMap(byWorkspace, ws.id),
       })
       byWorkspace[ws.id].hourly = aggregated.hourly
       byWorkspace[ws.id].dailyModels = aggregated.dailyModels
+      byWorkspace[ws.id].taskInsights = aggregated.taskInsights
     }
   }
 

@@ -11,7 +11,7 @@ import { dirname, join } from 'node:path'
 
 import { buildInvocation, validateProfile } from './morpheus.js'
 
-const CACHE_VERSION = 1
+const CACHE_VERSION = 2
 const PER_PAGE = 100
 const MAX_PAGES_PER_AGENT = 50
 const USAGE_CONCURRENCY = 6
@@ -229,6 +229,20 @@ export async function syncAgentTasks({
         originUserId: typeof task.originUserId === 'string' ? task.originUserId : '',
         requesterId: typeof task.requesterId === 'string' ? task.requesterId : '',
         jobId: typeof task.context?.jobId === 'string' ? task.context.jobId : '',
+        hasJobContext: Boolean(
+          (typeof task.context?.jobId === 'string' && task.context.jobId !== '')
+          || (Array.isArray(task.context?.ancestorJobIds) && task.context.ancestorJobIds.length > 0),
+        ),
+        parentAgentTaskId: typeof task.parentAgentTaskId === 'string' ? task.parentAgentTaskId : '',
+        requesterTypeName: typeof task.requesterTypeName === 'string' ? task.requesterTypeName : '',
+        ticketNumber: typeof task.ticketNumber === 'number' && Number.isFinite(task.ticketNumber) ? task.ticketNumber : null,
+        ticketTitle: typeof task.ticketTitle === 'string' ? task.ticketTitle : '',
+        runtimeName: typeof task.runtimeInfo?.runtimeName === 'string'
+          ? task.runtimeInfo.runtimeName
+          : (typeof task.runtimeInfo?.runtimeProvider === 'string' ? task.runtimeInfo.runtimeProvider : ''),
+        peakMemoryBytes: toFiniteNumber(task.resourceTelemetry?.memory?.peakBytes),
+        readBytes: toFiniteNumber(task.resourceTelemetry?.io?.readBytes),
+        writeBytes: toFiniteNumber(task.resourceTelemetry?.io?.writeBytes),
         status,
         createdAt,
         startedAt: typeof task.startedAt === 'string' ? task.startedAt : '',
@@ -327,17 +341,53 @@ function addModelStats(bucket, usageRow) {
   bucket[usageRow.model] = prev
 }
 
+function resolveTriggerSource(task) {
+  if (task.hasJobContext || (typeof task.jobId === 'string' && task.jobId !== '')) return 'scheduled'
+  if (typeof task.parentAgentTaskId === 'string' && task.parentAgentTaskId !== '') return 'subtask'
+  return 'member'
+}
+
+function emptySourceCounters() {
+  return {
+    member: { calls: 0, input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+    scheduled: { calls: 0, input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+    subtask: { calls: 0, input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+  }
+}
+
+function createWindowInsightBucket() {
+  return {
+    taskCount: 0,
+    completedCount: 0,
+    failedCount: 0,
+    failedInput: 0,
+    failedOutput: 0,
+    failedCacheRead: 0,
+    failedCacheWrite: 0,
+    totalDurationMs: 0,
+    maxPeakMemoryBytes: 0,
+    totalReadBytes: 0,
+    totalWriteBytes: 0,
+    sources: emptySourceCounters(),
+    userAgentMap: new Map(),
+    tasks: [],
+  }
+}
+
 /**
  * 从本地缓存中的任务明细聚合：
  * 1) `hourly`: 今日 00~23 时分模型用量与调用数；
- * 2) `dailyModels`: 仅当该工作区 30 天内活跃智能体全部同步完整时输出按日分模型统计。
+ * 2) `dailyModels`: 仅当该工作区 30 天内活跃智能体全部同步完整时输出按日分模型统计；
+ * 3) `taskInsights`: 按 1d / 7d / 30d 预聚合人×智能体交叉、触发来源、失败损耗、高耗工单与资源峰值。
  */
 export function aggregateCachedWorkspaceTasks({
   cache,
   workspaceId,
   today,
+  from7d = today,
   from30d,
   synced30dComplete = false,
+  agentNameById = new Map(),
 }) {
   const hourly = Array.from({ length: 24 }, (_, hour) => ({
     hour,
@@ -345,6 +395,12 @@ export function aggregateCachedWorkspaceTasks({
     models: {},
   }))
   const dailyModels = synced30dComplete ? {} : null
+  const insightBuckets = {
+    '1d': createWindowInsightBucket(),
+    '7d': createWindowInsightBucket(),
+    '30d': createWindowInsightBucket(),
+  }
+  const windowStarts = { '1d': today, '7d': from7d, '30d': from30d }
 
   for (const task of Object.values(cache.tasks)) {
     if (task?.workspaceId !== workspaceId) continue
@@ -357,6 +413,12 @@ export function aggregateCachedWorkspaceTasks({
       hourly[primaryHour].calls += 1
     }
 
+    let taskInput = 0
+    let taskOutput = 0
+    let taskCacheRead = 0
+    let taskCacheWrite = 0
+    const taskModels = {}
+
     for (const usageRow of task.usage) {
       const ts = usageRow.createdAt || primaryTs
       const dayKey = formatLocalDateFromIso(ts)
@@ -368,8 +430,144 @@ export function aggregateCachedWorkspaceTasks({
         if (dailyModels[dayKey] === undefined) dailyModels[dayKey] = {}
         addModelStats(dailyModels[dayKey], usageRow)
       }
+      taskInput += usageRow.input ?? 0
+      taskOutput += usageRow.output ?? 0
+      taskCacheRead += usageRow.cacheRead ?? 0
+      taskCacheWrite += usageRow.cacheWrite ?? 0
+      addModelStats(taskModels, usageRow)
+    }
+
+    if (primaryDate === '' || primaryDate > today) continue
+
+    const source = resolveTriggerSource(task)
+    const userId = task.originUserId || task.requesterId || ''
+    const agentId = task.agentId || ''
+    const agentName = agentNameById.get(agentId) || agentId || 'Unknown'
+    const isCompleted = task.status === 'completed'
+    const isFailed = task.status === 'failed'
+    const durationMs = toFiniteNumber(task.durationMs)
+    const peakMem = toFiniteNumber(task.peakMemoryBytes)
+    const readBytes = toFiniteNumber(task.readBytes)
+    const writeBytes = toFiniteNumber(task.writeBytes)
+
+    let primaryModel = ''
+    let bestModelTokens = -1
+    for (const [mName, mStats] of Object.entries(taskModels)) {
+      const mTotal = (mStats.input ?? 0) + (mStats.output ?? 0) + (mStats.cacheRead ?? 0) + (mStats.cacheWrite ?? 0)
+      if (mTotal > bestModelTokens) {
+        bestModelTokens = mTotal
+        primaryModel = mName
+      }
+    }
+
+    for (const winKey of ['1d', '7d', '30d']) {
+      if (primaryDate < windowStarts[winKey]) continue
+      const bucket = insightBuckets[winKey]
+      bucket.taskCount += 1
+      if (isCompleted) bucket.completedCount += 1
+      if (isFailed) {
+        bucket.failedCount += 1
+        bucket.failedInput += taskInput
+        bucket.failedOutput += taskOutput
+        bucket.failedCacheRead += taskCacheRead
+        bucket.failedCacheWrite += taskCacheWrite
+      }
+      bucket.totalDurationMs += durationMs
+      if (peakMem > bucket.maxPeakMemoryBytes) bucket.maxPeakMemoryBytes = peakMem
+      bucket.totalReadBytes += readBytes
+      bucket.totalWriteBytes += writeBytes
+
+      const srcStats = bucket.sources[source]
+      srcStats.calls += 1
+      srcStats.input += taskInput
+      srcStats.output += taskOutput
+      srcStats.cacheRead += taskCacheRead
+      srcStats.cacheWrite += taskCacheWrite
+
+      const uaKey = `${userId}\0${agentId}`
+      const prevUa = bucket.userAgentMap.get(uaKey) ?? {
+        userId,
+        agentId,
+        agentName,
+        triggerSource: source,
+        calls: 0,
+        completed: 0,
+        failed: 0,
+        durationMs: 0,
+        input: 0,
+        output: 0,
+        cacheRead: 0,
+        cacheWrite: 0,
+        models: {},
+      }
+      prevUa.calls += 1
+      if (isCompleted) prevUa.completed += 1
+      if (isFailed) prevUa.failed += 1
+      prevUa.durationMs += durationMs
+      prevUa.input += taskInput
+      prevUa.output += taskOutput
+      prevUa.cacheRead += taskCacheRead
+      prevUa.cacheWrite += taskCacheWrite
+      for (const [mName, mStats] of Object.entries(taskModels)) {
+        addModelStats(prevUa.models, { model: mName, ...mStats })
+      }
+      bucket.userAgentMap.set(uaKey, prevUa)
+
+      const totalAll = taskInput + taskOutput + taskCacheRead + taskCacheWrite
+      if (totalAll > 0 || durationMs > 0) {
+        bucket.tasks.push({
+          id: task.id,
+          agentId,
+          agentName,
+          userId,
+          ticketNumber: task.ticketNumber ?? null,
+          ticketTitle: task.ticketTitle ?? '',
+          status: task.status ?? '',
+          triggerSource: source,
+          runtimeName: task.runtimeName ?? '',
+          primaryModel,
+          createdAt: task.createdAt ?? '',
+          durationMs,
+          peakMemoryBytes: peakMem,
+          readBytes,
+          writeBytes,
+          input: taskInput,
+          output: taskOutput,
+          cacheRead: taskCacheRead,
+          cacheWrite: taskCacheWrite,
+          _sortTotal: totalAll,
+        })
+      }
     }
   }
 
-  return { hourly, dailyModels }
+  const taskInsights = {}
+  for (const winKey of ['1d', '7d', '30d']) {
+    const bucket = insightBuckets[winKey]
+    const topTasks = bucket.tasks
+      .sort((a, b) => b._sortTotal - a._sortTotal)
+      .slice(0, 20)
+      .map(({ _sortTotal, ...rest }) => rest)
+
+    taskInsights[winKey] = {
+      summary: {
+        taskCount: bucket.taskCount,
+        completedCount: bucket.completedCount,
+        failedCount: bucket.failedCount,
+        failedInput: bucket.failedInput,
+        failedOutput: bucket.failedOutput,
+        failedCacheRead: bucket.failedCacheRead,
+        failedCacheWrite: bucket.failedCacheWrite,
+        totalDurationMs: bucket.totalDurationMs,
+        maxPeakMemoryBytes: bucket.maxPeakMemoryBytes,
+        totalReadBytes: bucket.totalReadBytes,
+        totalWriteBytes: bucket.totalWriteBytes,
+        sources: bucket.sources,
+      },
+      userAgents: [...bucket.userAgentMap.values()],
+      topTasks,
+    }
+  }
+
+  return { hourly, dailyModels, taskInsights }
 }

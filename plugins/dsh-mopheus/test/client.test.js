@@ -358,8 +358,81 @@ test('OverviewTab keeps usage bars and heatmap while LeaderboardTab renders all 
   assert.ok(todayText.includes('trendTitleTodayModels'))
   assert.ok(todayText.includes('MiniMax-M3'))
 
+  const leaderboardOverview = {
+    ...overview,
+    byWorkspace: {
+      'ws-1': {
+        ...overview.byWorkspace['ws-1'],
+        taskInsights: {
+          '1d': null,
+          '7d': null,
+          '30d': {
+            summary: {
+              taskCount: 3,
+              completedCount: 2,
+              failedCount: 1,
+              failedInput: 20,
+              failedOutput: 10,
+              failedCacheRead: 50,
+              failedCacheWrite: 0,
+              totalDurationMs: 1200,
+              maxPeakMemoryBytes: 128 * 1024 * 1024,
+              totalReadBytes: 1024,
+              totalWriteBytes: 4096,
+              sources: {
+                member: { calls: 2, input: 80, output: 40, cacheRead: 150, cacheWrite: 0 },
+                scheduled: { calls: 1, input: 20, output: 10, cacheRead: 50, cacheWrite: 0 },
+                subtask: { calls: 0, input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+              },
+            },
+            userAgents: [
+              {
+                userId: 'u1',
+                agentId: 'a1',
+                agentName: 'BotA',
+                triggerSource: 'member',
+                calls: 2,
+                completed: 2,
+                failed: 0,
+                durationMs: 800,
+                input: 80,
+                output: 40,
+                cacheRead: 150,
+                cacheWrite: 0,
+                models: { 'MiniMax-M4': { input: 80, output: 40, cacheRead: 150, cacheWrite: 0 } },
+              },
+            ],
+            topTasks: [
+              {
+                id: 't1',
+                agentId: 'a1',
+                agentName: 'BotA',
+                userId: 'u1',
+                ticketNumber: 12,
+                ticketTitle: '巡检任务',
+                status: 'completed',
+                triggerSource: 'member',
+                runtimeName: 'claude',
+                primaryModel: 'MiniMax-M4',
+                createdAt: '2026-12-04T10:00:00+08:00',
+                durationMs: 500,
+                peakMemoryBytes: 128 * 1024 * 1024,
+                readBytes: 1024,
+                writeBytes: 4096,
+                input: 80,
+                output: 40,
+                cacheRead: 150,
+                cacheWrite: 0,
+              },
+            ],
+          },
+        },
+      },
+    },
+  }
+
   const leaderboardText = collectText(plugin.LeaderboardTab({
-    overview,
+    overview: leaderboardOverview,
     overviewLoading: false,
     overviewError: null,
     onRetry: () => {},
@@ -374,6 +447,11 @@ test('OverviewTab keeps usage bars and heatmap while LeaderboardTab renders all 
   assert.ok(leaderboardText.includes('agentLeaderboardTitle'))
   assert.ok(leaderboardText.includes('leaderboardTitle'))
   assert.ok(leaderboardText.includes('winAll'))
+  assert.ok(leaderboardText.includes('taskInsightsTitle'))
+  assert.ok(leaderboardText.includes('userAgentMatrixTitle'))
+  assert.ok(leaderboardText.includes('topTasksTitle'))
+  assert.ok(leaderboardText.includes('Alice → BotA'))
+  assert.ok(leaderboardText.includes('#12 巡检任务'))
   assert.ok(!leaderboardText.includes('topAgentLabel'))
   assert.ok(!leaderboardText.includes('usageCardTitle'))
 })
