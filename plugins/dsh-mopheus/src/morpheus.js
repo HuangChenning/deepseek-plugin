@@ -130,13 +130,18 @@ export function splitArgs(input) {
 }
 
 /** `mopheus profile list -o json` 的 profile 名。 */
+export function validateProfile(profile) {
+  if (typeof profile !== 'string' || !PROFILE_PATTERN.test(profile)) {
+    throw new RequestError('invalidProfile', 'profile 无效')
+  }
+  return profile
+}
+
 export function validateRunRequest(body) {
   if (body === null || typeof body !== 'object' || Array.isArray(body)) {
     throw new RequestError('invalidBody', '请求体必须是 JSON 对象')
   }
-  if (typeof body.profile !== 'string' || !PROFILE_PATTERN.test(body.profile)) {
-    throw new RequestError('invalidProfile', 'profile 无效')
-  }
+  const profile = validateProfile(body.profile)
   const args = splitArgs(body.command)
   if (args.length === 0) throw new RequestError('emptyCommand', '请输入 mopheus 子命令')
   if (args.length > MAX_ARGS) throw new RequestError('tooManyArgs', '参数过多')
@@ -146,7 +151,7 @@ export function validateRunRequest(body) {
       throw new RequestError('profileInCommand', 'profile 由插件选择，不能写在命令里')
     }
   }
-  return { profile: body.profile, args }
+  return { profile, args }
 }
 
 /** `--profile` 放在子命令之前，和 CLI 的全局参数位置一致。 */

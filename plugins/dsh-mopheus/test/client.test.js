@@ -117,19 +117,21 @@ test('every error code the Host can return has a dictionary entry', async () => 
   const host = readFileSync(new URL('../src/index.js', import.meta.url), 'utf8')
   const runner = readFileSync(new URL('../src/morpheus.js', import.meta.url), 'utf8')
   const upgrade = readFileSync(new URL('../src/upgrade.js', import.meta.url), 'utf8')
+  const overview = readFileSync(new URL('../src/overview.js', import.meta.url), 'utf8')
   const codes = new Set()
-  for (const text of [host, runner, upgrade]) {
+  for (const text of [host, runner, upgrade, overview]) {
     for (const match of text.matchAll(/RequestError\('([A-Za-z]+)'/g)) codes.add(match[1])
-    for (const match of text.matchAll(/code: '([A-Za-z]+)'/g)) codes.add(match[1])
+    for (const match of text.matchAll(/code:\s*(?:[A-Za-z?.]+\s*\?\?\s*)?'([A-Za-z]+)'/g)) codes.add(match[1])
   }
   assert.ok(codes.has('manifestUnreachable'), '应覆盖升级检测的错误码')
+  assert.ok(codes.has('overviewFailed'), '应覆盖概览拉取的错误码')
   for (const code of codes) {
     const key = 'err' + code.charAt(0).toUpperCase() + code.slice(1)
     assert.ok(en.includes(key), `Host 的错误码 ${code} 没有对应的 ${key} 文案`)
   }
 })
 
-test('the panel stylesheet uses only theme tokens for color', () => {
+test('the panel stylesheet uses only theme tokens for color and >= 16px text', () => {
   const css = /const CSS = `([\s\S]*?)`\n/.exec(source)
   assert.ok(css !== null)
   // 允许的只有 --dsw-* / --ds-* 变量；写死的颜色只应出现在 var() 的兜底值里。
@@ -137,4 +139,9 @@ test('the panel stylesheet uses only theme tokens for color', () => {
   assert.deepEqual(literals, [], '样式里不应出现写死的颜色值')
   assert.ok(css[1].includes('--dsw-alias-bg-base'))
   assert.ok(css[1].includes('--dsw-font-family'))
+  const sizes = [...css[1].matchAll(/font-size:\s*(\d+(?:\.\d+)?)px/g)].map((match) => Number(match[1]))
+  assert.ok(sizes.length > 0)
+  for (const size of sizes) {
+    assert.ok(size >= 16, `样式字号 ${size}px 不得小于 16px`)
+  }
 })
