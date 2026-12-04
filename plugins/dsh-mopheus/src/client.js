@@ -639,31 +639,39 @@ body[data-ds-dark-theme] .mopheus-root {
 .mopheus-usage-top {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
+  gap: 28px;
   padding-bottom: 14px;
   border-bottom: 1px solid var(--mp-border-soft);
 }
 @media (max-width: 720px) {
   .mopheus-usage-top {
     grid-template-columns: 1fr;
+    gap: 14px;
   }
 }
 .mopheus-usage-stat {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 6px;
   min-width: 0;
 }
-.mopheus-usage-stat + .mopheus-usage-stat {
-  border-left: 1px solid var(--mp-border-soft);
-  padding-left: 18px;
+.mopheus-usage-stat + .mopheus-usage-stat::before {
+  content: "";
+  position: absolute;
+  left: -14px;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: var(--mp-border-soft);
 }
 @media (max-width: 720px) {
   .mopheus-usage-stat + .mopheus-usage-stat {
-    border-left: 0;
-    padding-left: 0;
     border-top: 1px solid var(--mp-border-soft);
     padding-top: 12px;
+  }
+  .mopheus-usage-stat + .mopheus-usage-stat::before {
+    display: none;
   }
 }
 .mopheus-usage-hero {
@@ -710,13 +718,19 @@ body[data-ds-dark-theme] .mopheus-root {
 .mopheus-usage-split {
   padding-top: 14px;
   display: grid;
-  grid-template-columns: minmax(300px, 1.25fr) minmax(280px, 1fr);
-  gap: 20px;
-  align-items: start;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 28px;
+  align-items: stretch;
 }
-@media (max-width: 960px) {
+.mopheus-usage-col {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+@media (max-width: 920px) {
   .mopheus-usage-split {
     grid-template-columns: 1fr;
+    gap: 18px;
   }
 }
 .mopheus-pane-head {
@@ -852,7 +866,7 @@ body[data-ds-dark-theme] .mopheus-root {
   text-overflow: ellipsis;
 }
 .mopheus-inspector {
-  margin-top: 10px;
+  margin-top: 12px;
   padding: 8px 10px;
   border-radius: 8px;
   background: var(--mp-card-sub);
@@ -1856,7 +1870,7 @@ body[data-ds-dark-theme] .mopheus-root {
           ),
 
           h('div', { className: 'mopheus-usage-split' },
-            h('div', null,
+            h('div', { className: 'mopheus-usage-col' },
               h('div', { className: 'mopheus-pane-head' },
                 h('div', { className: 'mopheus-pane-title-group' },
                   h('strong', null, t('trendTitle')),
@@ -1998,7 +2012,7 @@ body[data-ds-dark-theme] .mopheus-root {
                   : null,
             ),
 
-            h('div', null,
+            h('div', { className: 'mopheus-usage-col' },
               h('div', { className: 'mopheus-pane-head' },
                 h('div', null,
                   h('strong', null, t('heatmapTitle')),
