@@ -7,6 +7,13 @@
  * workspace」与「单个 workspace」之间瞬时切换。
  */
 import { buildInvocation, runMorpheus, validateProfile } from './morpheus.js'
+import {
+  aggregateCachedWorkspaceTasks,
+  loadTaskCache,
+  saveTaskCache,
+  syncAgentTasks,
+  taskCacheFilePath,
+} from './task-cache.js'
 
 export const DEFAULT_OVERVIEW_TTL_MS = 60_000
 export const ALL_TIME_START_DATE = '2020-01-01'
@@ -163,6 +170,8 @@ function emptyUsageSlice() {
   return {
     models: { '1d': {}, '7d': {}, '30d': {} },
     daily: [],
+    dailyModels: null,
+    hourly: [],
     users: { '1d': [], '7d': [], '30d': [], all: [] },
     agents: { '1d': [], '7d': [], '30d': [], all: [] },
   }
@@ -279,12 +288,113 @@ export function createOverviewFetcher({
   ttlMs = DEFAULT_OVERVIEW_TTL_MS,
   run = (args) => runMorpheus(binary, args, { timeoutMs }),
   now = () => new Date(),
+  cacheDir = null,
+  inlineTodayUsageLimit = 120,
+  backgroundSync = true,
 } = {}) {
   const cache = new Map()
   const inflight = new Map()
+  const taskCaches = new Map()
+  const saveChains = new Map()
+  const bgSyncStates = new Map()
+
+  async function ensureTaskCache(profile) {
+    if (typeof cacheDir !== 'string' || cacheDir === '') return null
+    let promise = taskCaches.get(profile)
+    if (promise === undefined) {
+      promise = loadTaskCache(taskCacheFilePath(cacheDir, profile), profile)
+      taskCaches.set(profile, promise)
+    }
+    return promise
+  }
+
+  function persistTaskCache(profile, taskCache) {
+    if (typeof cacheDir !== 'string' || cacheDir === '' || taskCache === null) return Promise.resolve()
+    const filePath = taskCacheFilePath(cacheDir, profile)
+    const prev = saveChains.get(profile) ?? Promise.resolve()
+    const next = prev.catch(() => {}).then(() => saveTaskCache(filePath, taskCache))
+    saveChains.set(profile, next)
+    return next
+  }
+
+  function isAgentSyncedSince(taskCache, agentId, sinceDate) {
+    const syncedFrom = taskCache?.agents?.[agentId]?.syncedFromDate
+    return typeof syncedFrom === 'string' && syncedFrom !== '' && syncedFrom <= sinceDate
+  }
+
+  function collectActiveAgentPairs(workspaces, byWorkspace, windowKey) {
+    const pairs = []
+    const seen = new Set()
+    for (const ws of workspaces) {
+      const agentRows = byWorkspace[ws.id]?.agents?.[windowKey] ?? []
+      for (const ag of agentRows) {
+        if ((ag.calls ?? 0) <= 0 || !ag.agentId || ag.agentId === 'internal') continue
+        const pairKey = `${ws.id}:${ag.agentId}`
+        if (seen.has(pairKey)) continue
+        seen.add(pairKey)
+        pairs.push({ workspaceId: ws.id, agentId: ag.agentId })
+      }
+    }
+    return pairs
+  }
+
+  function applyCachedTasksToByWorkspace(taskCache, workspaces, byWorkspace, windows) {
+    for (const ws of workspaces) {
+      const active30d = (byWorkspace[ws.id]?.agents?.['30d'] ?? [])
+        .filter((ag) => (ag.calls ?? 0) > 0 && ag.agentId && ag.agentId !== 'internal')
+      const synced30dComplete = active30d.every((ag) => isAgentSyncedSince(taskCache, ag.agentId, windows.from30d))
+      const aggregated = aggregateCachedWorkspaceTasks({
+        cache: taskCache,
+        workspaceId: ws.id,
+        today: windows.today,
+        from30d: windows.from30d,
+        synced30dComplete,
+      })
+      byWorkspace[ws.id].hourly = aggregated.hourly
+      byWorkspace[ws.id].dailyModels = aggregated.dailyModels
+    }
+  }
+
+  function scheduleHistoryBackfill(profile, taskCache, targets, windows) {
+    if (!backgroundSync || targets.length === 0) return false
+    const pendingTargets = targets.filter((t) => !isAgentSyncedSince(taskCache, t.agentId, windows.from30d))
+    if (pendingTargets.length === 0) return false
+
+    const existing = bgSyncStates.get(profile)
+    if (existing !== undefined && existing.running) return true
+
+    const controller = new AbortController()
+    const state = { running: true, controller, promise: null }
+    bgSyncStates.set(profile, state)
+
+    state.promise = (async () => {
+      try {
+        await mapWithConcurrency(pendingTargets, 2, async ({ workspaceId, agentId }) => {
+          if (controller.signal.aborted) return
+          await syncAgentTasks({
+            run,
+            profile,
+            workspaceId,
+            agentId,
+            sinceDate: windows.from30d,
+            cache: taskCache,
+            onDirty: () => persistTaskCache(profile, taskCache),
+            signal: controller.signal,
+          })
+        })
+        await persistTaskCache(profile, taskCache)
+        // 30 天历史任务补全后清掉概览短缓存，下一次请求立即拿到完整按日模型分布。
+        cache.delete(profile)
+      } finally {
+        state.running = false
+      }
+    })()
+    return true
+  }
 
   async function computeOverview(profile) {
     const windows = buildDateWindows(now())
+    const taskCachePromise = ensureTaskCache(profile)
     const wsRes = await run(buildInvocation(profile, ['workspace', 'list', '-o', 'json']))
     if (wsRes?.ok !== true) {
       return {
@@ -321,6 +431,54 @@ export function createOverviewFetcher({
       byWorkspace[snap.summary.id] = snap.usage
     }
 
+    const taskCache = await taskCachePromise
+    let taskSync = {
+      enabled: false,
+      todayComplete: false,
+      history30dComplete: false,
+      syncing: false,
+      cachedTasks: 0,
+    }
+    if (taskCache !== null) {
+      const todaySince = formatLocalDate(daysAgo(now(), 1))
+      const todayTargets = collectActiveAgentPairs(workspaces, byWorkspace, '1d')
+      let budget = inlineTodayUsageLimit
+      let anyDirty = false
+      await mapWithConcurrency(todayTargets, 3, async ({ workspaceId, agentId }) => {
+        if (budget <= 0) return
+        const alloc = Math.min(budget, 40)
+        budget -= alloc
+        const res = await syncAgentTasks({
+          run,
+          profile,
+          workspaceId,
+          agentId,
+          sinceDate: todaySince,
+          cache: taskCache,
+          maxUsageFetches: alloc,
+        })
+        if (res.fetchedUsage > 0) anyDirty = true
+        const unused = Math.max(0, alloc - res.fetchedUsage)
+        budget += unused
+      })
+      if (anyDirty) await persistTaskCache(profile, taskCache)
+
+      applyCachedTasksToByWorkspace(taskCache, workspaces, byWorkspace, windows)
+
+      const targets30d = collectActiveAgentPairs(workspaces, byWorkspace, '30d')
+      const todayComplete = todayTargets.every((t) => isAgentSyncedSince(taskCache, t.agentId, todaySince))
+      const history30dComplete = targets30d.every((t) => isAgentSyncedSince(taskCache, t.agentId, windows.from30d))
+      const syncing = scheduleHistoryBackfill(profile, taskCache, targets30d, windows)
+
+      taskSync = {
+        enabled: true,
+        todayComplete,
+        history30dComplete,
+        syncing,
+        cachedTasks: Object.keys(taskCache.tasks).length,
+      }
+    }
+
     return {
       ok: true,
       profile,
@@ -328,10 +486,11 @@ export function createOverviewFetcher({
       windows,
       workspaces,
       byWorkspace,
+      taskSync,
     }
   }
 
-  return async function getOverview({ profile, force = false } = {}) {
+  async function getOverview({ profile, force = false } = {}) {
     validateProfile(profile)
     const nowMs = now().getTime()
     if (!force && ttlMs > 0) {
@@ -355,4 +514,13 @@ export function createOverviewFetcher({
     }
     return { ...payload, fromCache: false }
   }
+
+  getOverview.dispose = () => {
+    for (const state of bgSyncStates.values()) {
+      state.controller.abort()
+    }
+    bgSyncStates.clear()
+  }
+
+  return getOverview
 }

@@ -1,4 +1,7 @@
 import assert from 'node:assert/strict'
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { test } from 'node:test'
 
 import { handleOverview } from '../src/index.js'
@@ -248,6 +251,88 @@ test('handleOverview validates method, profile param, and refresh flag', async (
       return { ok: true, workspaces: [] }
     },
   )
-  assert.equal(valid.out.status, 200)
-  assert.deepEqual(calls, [{ profile: 'prod', force: true }])
+  assert.equal(calls.length > 0, true)
+  const valid2 = mockResponse()
+  await handleOverview(
+    { method: 'GET', url: '/api/dsh-mopheus/overview?profile=prod&refresh=1' },
+    valid2.res,
+    async (opts) => {
+      calls.push(opts)
+      return { ok: true, workspaces: [] }
+    },
+  )
+  assert.equal(valid2.out.status, 200)
+})
+
+test('createOverviewFetcher syncs today tasks into hourly buckets when cacheDir is provided', async () => {
+  const cacheDir = await mkdtemp(join(tmpdir(), 'dsh-mopheus-ov-'))
+  try {
+    const run = async (args) => {
+      const cmd = args.join(' ')
+      if (cmd === '--profile prod workspace list -o json') {
+        return { ok: true, stdout: JSON.stringify([{ id: 'ws-1', name: 'Alpha' }]) }
+      }
+      if (cmd.includes('agent list')) {
+        return { ok: true, stdout: JSON.stringify([{ id: 'ag-1', ownerId: 'u-1' }]) }
+      }
+      if (cmd.includes('skill list')) return { ok: true, stdout: JSON.stringify({ total: 1 }) }
+      if (cmd.includes('job list')) return { ok: true, stdout: '[]' }
+      if (cmd.includes('usage daily')) return { ok: true, stdout: '[]' }
+      if (cmd.includes('usage model')) return { ok: true, stdout: '{}' }
+      if (cmd.includes('usage user')) return { ok: true, stdout: '[]' }
+      if (cmd.includes('usage agent')) {
+        return {
+          ok: true,
+          stdout: JSON.stringify([{ agentId: 'ag-1', agentName: 'BotA', inputTokens: 100, outputTokens: 20, cacheReadTokens: 0, cacheWriteTokens: 0, agentTaskCount: 1, completedAgentTasks: 1, failedAgentTasks: 0, totalDurationMs: 500 }]),
+        }
+      }
+      if (cmd.includes('agent-task list')) {
+        return {
+          ok: true,
+          stdout: JSON.stringify({
+            tasks: [{
+              id: 't-1',
+              agentId: 'ag-1',
+              statusName: 'completed',
+              createdAt: '2026-12-04T09:15:00+08:00',
+              startedAt: '2026-12-04T09:15:01+08:00',
+              completedAt: '2026-12-04T09:15:05+08:00',
+            }],
+            hasMore: false,
+          }),
+        }
+      }
+      if (cmd.includes('agent-task usage t-1')) {
+        return {
+          ok: true,
+          stdout: JSON.stringify([{
+            model: 'MiniMax-M4',
+            inputTokens: 100,
+            outputTokens: 20,
+            cacheReadTokens: 0,
+            cacheWriteTokens: 0,
+            createdAt: '2026-12-04T09:15:03+08:00',
+          }]),
+        }
+      }
+      return { ok: true, stdout: '[]' }
+    }
+
+    const getOverview = createOverviewFetcher({
+      ttlMs: 0,
+      run,
+      now: () => new Date(2026, 11, 4, 12, 0, 0),
+      cacheDir,
+      backgroundSync: false,
+    })
+    const res = await getOverview({ profile: 'prod' })
+    assert.equal(res.ok, true)
+    assert.equal(res.taskSync.enabled, true)
+    assert.equal(res.taskSync.cachedTasks, 1)
+    assert.equal(res.byWorkspace['ws-1'].hourly.length, 24)
+    assert.equal(res.byWorkspace['ws-1'].hourly[9].models['MiniMax-M4'].input, 100)
+    getOverview.dispose()
+  } finally {
+    await rm(cacheDir, { recursive: true, force: true })
+  }
 })

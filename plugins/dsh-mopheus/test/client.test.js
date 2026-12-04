@@ -290,7 +290,7 @@ test('OverviewTab keeps usage bars and heatmap while LeaderboardTab renders all 
   assert.ok(!overviewText.includes('trendModeModels'))
   assert.ok(!overviewText.includes('leaderboardTitle'))
 
-  // 切换到「当日」窗口时，左侧图表切换为当日各模型分布柱状图。
+  // 切换到「当日」窗口时，若有 hourly 分桶则展示 24 小时分模型趋势，否则回退当日模型分布。
   const todayPlugin = factory((name) => {
     assert.equal(name, 'react')
     return {
@@ -300,7 +300,39 @@ test('OverviewTab keeps usage bars and heatmap while LeaderboardTab renders all 
       useCallback: (fn) => fn,
     }
   })
-  const todayOverview = {
+  const hourly = Array.from({ length: 24 }, (_, hour) => ({
+    hour,
+    calls: hour === 14 ? 2 : 0,
+    models: hour === 14 ? { 'MiniMax-M4': { input: 80, output: 20, cacheRead: 100, cacheWrite: 0 } } : {},
+  }))
+  const todayHourlyOverview = {
+    ...overview,
+    byWorkspace: {
+      'ws-1': {
+        ...overview.byWorkspace['ws-1'],
+        hourly,
+        models: {
+          ...overview.byWorkspace['ws-1'].models,
+          '1d': { 'MiniMax-M4': { input: 80, output: 20, cacheRead: 100, cacheWrite: 0 } },
+        },
+      },
+    },
+  }
+  const todayHourlyText = collectText(todayPlugin.OverviewTab({
+    overview: todayHourlyOverview,
+    overviewLoading: false,
+    overviewError: null,
+    onRetry: () => {},
+    workspaceFilter: '__all__',
+    includeCache: true,
+    heatmapMetric: 'calls',
+    setHeatmapMetric: () => {},
+    t,
+  }))
+  assert.ok(todayHourlyText.includes('trendTitleHourly'))
+  assert.ok(todayHourlyText.includes('14:00'))
+
+  const todayFallbackOverview = {
     ...overview,
     byWorkspace: {
       'ws-1': {
@@ -313,7 +345,7 @@ test('OverviewTab keeps usage bars and heatmap while LeaderboardTab renders all 
     },
   }
   const todayText = collectText(todayPlugin.OverviewTab({
-    overview: todayOverview,
+    overview: todayFallbackOverview,
     overviewLoading: false,
     overviewError: null,
     onRetry: () => {},

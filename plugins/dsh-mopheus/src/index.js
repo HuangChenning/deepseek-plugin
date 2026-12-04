@@ -6,6 +6,9 @@
  * 的做法一致）。路由只做三件事：读 profile 列表、用所选 profile 执行一条
  * mopheus 子命令、以及检测 CLI 是否有新版本。
  */
+import { homedir } from 'node:os'
+import { join } from 'node:path'
+
 import {
   buildInvocation,
   MAX_TIMEOUT_MS,
@@ -25,6 +28,8 @@ import {
   DEFAULT_UPGRADE_TIMEOUT_MS,
   runUpgrade,
 } from './upgrade.js'
+
+const DEFAULT_TASK_CACHE_DIR = join(homedir(), '.dsh', 'storages', 'dsh-mopheus')
 
 const STATE_PATH = '/api/dsh-mopheus/state'
 const RUN_PATH = '/api/dsh-mopheus/run'
@@ -247,6 +252,7 @@ export function apply(ctx, config = {}) {
     binary: options.binary,
     timeoutMs: options.timeoutMs,
     ttlMs: normalizeTtl(config?.overviewCacheTtlMs ?? DEFAULT_OVERVIEW_TTL_MS),
+    cacheDir: DEFAULT_TASK_CACHE_DIR,
   })
   const checkUpgrade = createUpgradeChecker({
     binary: options.binary,
@@ -292,6 +298,7 @@ export function apply(ctx, config = {}) {
       handler: (request, response) => handleUpgradeRun(request, response, upgradeRunner),
     })
     return () => {
+      getOverview.dispose?.()
       disposeState()
       disposeRun()
       disposeOverview()
