@@ -118,6 +118,30 @@ export function normalizeUsers(rows) {
     }))
 }
 
+export function normalizeAgentUsage(rows, ownerByAgentId = new Map()) {
+  return rows
+    .filter((row) => row !== null && typeof row === 'object')
+    .map((row) => {
+      const agentId = typeof row.agentId === 'string' ? row.agentId : ''
+      const agentName = typeof row.agentName === 'string' && row.agentName.trim() !== ''
+        ? row.agentName.trim()
+        : (agentId || 'Unknown')
+      return {
+        agentId,
+        agentName,
+        ownerId: ownerByAgentId.get(agentId) ?? '',
+        input: toFiniteNumber(row.inputTokens),
+        output: toFiniteNumber(row.outputTokens),
+        cacheRead: toFiniteNumber(row.cacheReadTokens),
+        cacheWrite: toFiniteNumber(row.cacheWriteTokens),
+        calls: toFiniteNumber(row.agentTaskCount),
+        completed: toFiniteNumber(row.completedAgentTasks),
+        failed: toFiniteNumber(row.failedAgentTasks),
+        durationMs: toFiniteNumber(row.totalDurationMs),
+      }
+    })
+}
+
 async function mapWithConcurrency(items, limit, worker) {
   const results = new Array(items.length)
   let nextIndex = 0
@@ -138,6 +162,7 @@ function emptyUsageSlice() {
     models: { '1d': {}, '7d': {}, '30d': {} },
     daily: [],
     users: { '1d': [], '7d': [], '30d': [] },
+    agents: { '1d': [], '7d': [], '30d': [] },
   }
 }
 
@@ -156,6 +181,9 @@ async function fetchWorkspaceSnapshot({ run, profile, workspace, windows }) {
     user1dRes,
     user7dRes,
     user30dRes,
+    agent1dRes,
+    agent7dRes,
+    agent30dRes,
   ] = await Promise.all([
     exec(['agent', 'list', '-o', 'json']),
     exec(['skill', 'list', '--per-page', '1', '-o', 'json']),
@@ -167,6 +195,9 @@ async function fetchWorkspaceSnapshot({ run, profile, workspace, windows }) {
     exec(['usage', 'user', '--from', windows.today, '--to', windows.today, '-o', 'json']),
     exec(['usage', 'user', '--from', windows.from7d, '--to', windows.today, '-o', 'json']),
     exec(['usage', 'user', '--from', windows.from30d, '--to', windows.today, '-o', 'json']),
+    exec(['usage', 'agent', '--from', windows.today, '--to', windows.today, '-o', 'json']),
+    exec(['usage', 'agent', '--from', windows.from7d, '--to', windows.today, '-o', 'json']),
+    exec(['usage', 'agent', '--from', windows.from30d, '--to', windows.today, '-o', 'json']),
   ])
 
   const warnings = []
@@ -196,6 +227,12 @@ async function fetchWorkspaceSnapshot({ run, profile, workspace, windows }) {
   }
 
   const agents = parseList(agentsRes, 'agent')
+  const ownerByAgentId = new Map()
+  for (const agent of agents) {
+    if (typeof agent?.id === 'string' && typeof agent?.ownerId === 'string') {
+      ownerByAgentId.set(agent.id, agent.ownerId)
+    }
+  }
   const skillPayload = parseObj(skillsRes, 'skill')
   const skillCount = typeof skillPayload.total === 'number' && Number.isFinite(skillPayload.total)
     ? skillPayload.total
@@ -210,6 +247,9 @@ async function fetchWorkspaceSnapshot({ run, profile, workspace, windows }) {
   usage.users['1d'] = normalizeUsers(parseList(user1dRes, 'usage.user'))
   usage.users['7d'] = normalizeUsers(parseList(user7dRes, 'usage.user'))
   usage.users['30d'] = normalizeUsers(parseList(user30dRes, 'usage.user'))
+  usage.agents['1d'] = normalizeAgentUsage(parseList(agent1dRes, 'usage.agent'), ownerByAgentId)
+  usage.agents['7d'] = normalizeAgentUsage(parseList(agent7dRes, 'usage.agent'), ownerByAgentId)
+  usage.agents['30d'] = normalizeAgentUsage(parseList(agent30dRes, 'usage.agent'), ownerByAgentId)
 
   return {
     summary: {

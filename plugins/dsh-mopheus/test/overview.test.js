@@ -57,7 +57,7 @@ test('createOverviewFetcher aggregates multi-workspace telemetry and caches per 
       }
     }
     if (cmd.includes('--workspace-id ws-1 agent list')) {
-      return { ok: true, stdout: JSON.stringify([{ id: 'a1' }, { id: 'a2' }]) }
+      return { ok: true, stdout: JSON.stringify([{ id: 'a1', ownerId: 'u1' }, { id: 'a2', ownerId: 'u2' }]) }
     }
     if (cmd.includes('--workspace-id ws-2 agent list')) {
       return { ok: true, stdout: JSON.stringify([{ id: 'a3' }]) }
@@ -138,6 +138,26 @@ test('createOverviewFetcher aggregates multi-workspace telemetry and caches per 
       }
     }
     if (cmd.includes('usage user')) return { ok: true, stdout: '[]' }
+    if (cmd.includes('--workspace-id ws-1 usage agent')) {
+      return {
+        ok: true,
+        stdout: JSON.stringify([
+          {
+            agentId: 'a1',
+            agentName: 'HelperBot',
+            inputTokens: 300,
+            outputTokens: 120,
+            cacheReadTokens: 50,
+            cacheWriteTokens: 0,
+            agentTaskCount: 5,
+            completedAgentTasks: 5,
+            failedAgentTasks: 0,
+            totalDurationMs: 9000,
+          },
+        ]),
+      }
+    }
+    if (cmd.includes('usage agent')) return { ok: true, stdout: '[]' }
     return { ok: true, stdout: '[]' }
   }
 
@@ -166,6 +186,8 @@ test('createOverviewFetcher aggregates multi-workspace telemetry and caches per 
   assert.equal(first.workspaces[1].partial, true)
   assert.equal(first.byWorkspace['ws-1'].models['1d']['deepseek-flash'].input, 100)
   assert.equal(first.byWorkspace['ws-1'].users['30d'][0].userName, 'Alice')
+  assert.equal(first.byWorkspace['ws-1'].agents['30d'][0].agentName, 'HelperBot')
+  assert.equal(first.byWorkspace['ws-1'].agents['30d'][0].ownerId, 'u1')
 
   const callsAfterFirst = calls.length
   const cached = await getOverview({ profile: 'prod' })
