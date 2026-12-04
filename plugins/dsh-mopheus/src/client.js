@@ -1088,38 +1088,38 @@ body[data-ds-dark-theme] .mopheus-root {
 .mopheus-user-attrib {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 6px;
   padding-top: 6px;
   border-top: 1px solid var(--mp-border-soft);
 }
-.mopheus-attrib-row {
+.mopheus-attrib-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 11.5px;
+  min-width: 0;
+}
+.mopheus-attrib-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  font-size: 11.5px;
-  min-width: 0;
 }
 .mopheus-attrib-label {
   color: var(--mp-ink-muted);
   flex: none;
 }
-.mopheus-attrib-val {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  min-width: 0;
-  color: var(--mp-ink);
-  font-weight: 500;
-}
 .mopheus-attrib-name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  color: var(--mp-ink);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
 }
 .mopheus-attrib-tag {
   color: var(--mp-ink-muted);
-  font-size: 11px;
+  font-size: 11.5px;
+  font-weight: 600;
   flex: none;
 }
 .mopheus-user-head {
@@ -2522,31 +2522,39 @@ body[data-ds-dark-theme] .mopheus-root {
                     h('span', null, `${t('tokenSplitCache')}: ${formatCompact(user.cache)}`),
                   ),
                   h('div', { className: 'mopheus-user-attrib' },
-                    h('div', { className: 'mopheus-attrib-row' },
-                      h('span', { className: 'mopheus-attrib-label' }, t('topWorkspaceLabel')),
+                    h('div', {
+                      className: 'mopheus-attrib-item',
+                      title: user.topWorkspace === null
+                        ? undefined
+                        : `${user.topWorkspace.name}: ${user.topWorkspace.tokens.toLocaleString()} Tokens`,
+                    },
+                      h('div', { className: 'mopheus-attrib-head' },
+                        h('span', { className: 'mopheus-attrib-label' }, t('topWorkspaceLabel')),
+                        user.topWorkspace === null
+                          ? h('span', { className: 'mopheus-muted' }, '—')
+                          : h('span', { className: 'mopheus-attrib-tag mopheus-num' }, formatCompact(user.topWorkspace.tokens)),
+                      ),
                       user.topWorkspace === null
-                        ? h('span', { className: 'mopheus-muted' }, '—')
-                        : h('span', {
-                            className: 'mopheus-attrib-val',
-                            title: `${user.topWorkspace.name}: ${user.topWorkspace.tokens.toLocaleString()} Tokens`,
-                          },
-                            h('span', { className: 'mopheus-attrib-name' }, user.topWorkspace.name),
-                            h('span', { className: 'mopheus-attrib-tag mopheus-num' }, formatCompact(user.topWorkspace.tokens)),
-                          ),
+                        ? null
+                        : h('div', { className: 'mopheus-attrib-name' }, user.topWorkspace.name),
                     ),
-                    h('div', { className: 'mopheus-attrib-row' },
-                      h('span', { className: 'mopheus-attrib-label' }, t('topAgentLabel')),
+                    h('div', {
+                      className: 'mopheus-attrib-item',
+                      title: user.topAgent === null
+                        ? undefined
+                        : `${user.topAgent.agentName}: ${user.topAgent.tokens.toLocaleString()} Tokens`,
+                    },
+                      h('div', { className: 'mopheus-attrib-head' },
+                        h('span', { className: 'mopheus-attrib-label' },
+                          t('topAgentLabel') + (user.topAgent?.fallback ? ` · ${t('agentAttribWsTop')}` : ''),
+                        ),
+                        user.topAgent === null
+                          ? h('span', { className: 'mopheus-muted' }, '—')
+                          : h('span', { className: 'mopheus-attrib-tag mopheus-num' }, formatCompact(user.topAgent.tokens)),
+                      ),
                       user.topAgent === null
-                        ? h('span', { className: 'mopheus-muted' }, '—')
-                        : h('span', {
-                            className: 'mopheus-attrib-val',
-                            title: `${user.topAgent.agentName}: ${user.topAgent.tokens.toLocaleString()} Tokens`,
-                          },
-                            h('span', { className: 'mopheus-attrib-name' }, user.topAgent.agentName),
-                            h('span', { className: 'mopheus-attrib-tag mopheus-num' },
-                              formatCompact(user.topAgent.tokens) + (user.topAgent.fallback ? ` · ${t('agentAttribWsTop')}` : ''),
-                            ),
-                          ),
+                        ? null
+                        : h('div', { className: 'mopheus-attrib-name' }, user.topAgent.agentName),
                     ),
                   ),
                 )),
