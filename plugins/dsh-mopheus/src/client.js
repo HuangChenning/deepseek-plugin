@@ -197,6 +197,58 @@ window.__ModuleLoader__.load({
       errBadManifest: 'The release manifest has no mopheus version.',
       errUpgradeInProgress: 'An upgrade is already running.',
       errHttp: 'The request failed.',
+      guardTitle: 'Agent & Runtime Guard Config',
+      guardSub: 'Adjust dynamic token and resource limits per workspace, runtime, or agent.',
+      guardWorkspace: 'Workspace',
+      guardRuntime: 'Runtime',
+      guardAgent: 'Agent',
+      guardAllRuntimes: 'Workspace default (no runtime)',
+      guardAllAgents: 'All agents (no agent filter)',
+      guardUseBoundRuntime: 'Switch to bound runtime',
+      guardLoading: 'Loading guard configuration…',
+      guardEmptyWs: 'Select or load a workspace first to manage guard limits.',
+      guardAdvancedShow: 'Show resource & system limits',
+      guardAdvancedHide: 'Hide resource & system limits',
+      guardSave: 'Save changes',
+      guardSaving: 'Saving…',
+      guardDiscard: 'Discard edits',
+      guardReset: 'Reset to defaults',
+      guardResetConfirm: 'Reset dynamic overrides for this scope back to upper-tier defaults?',
+      guardResetYes: 'Confirm reset',
+      guardSaved: 'Guard configuration updated.',
+      guardResetDone: 'Guard configuration reset to defaults.',
+      guardCmdPreview: 'CLI equivalent',
+      guardTierDefault: 'Default',
+      guardTierOverride: 'Override',
+      guardEnabled: 'Enable guard',
+      guardNetTokens: 'Max net tokens / task',
+      guardTotalTokens: 'Max total tokens / task',
+      guardMaxTurns: 'Max turns / task',
+      guardTokenAlarmRatio: 'Token alarm ratio (0.50–0.95)',
+      guardBurnWindow: 'Burn rate window',
+      guardBurnTokens: 'Burn rate max net tokens',
+      guardIdleTimeout: 'Idle watchdog timeout',
+      guardTaskRss: 'Task RSS limit (bytes)',
+      guardRuntimeRss: 'Runtime total RSS (bytes)',
+      guardMaxProcs: 'Max processes / task',
+      guardAlarmRatio: 'Memory alarm ratio (0.50–0.95)',
+      guardMemoryGrace: 'Memory grace period',
+      guardCpuPercent: 'Max CPU % / task',
+      guardCpuGrace: 'CPU grace period',
+      guardDiskWriteBytes: 'Max disk write (bytes)',
+      guardDiskWriteRate: 'Max disk write rate (B/s)',
+      guardMinFreeDisk: 'Min host free disk (bytes)',
+      guardDiskGrace: 'Disk I/O grace period',
+      guardPsiMem: 'PSI memory avg10 (%)',
+      guardPsiIo: 'PSI I/O avg10 (%)',
+      guardPsiGrace: 'PSI grace period',
+      errInvalidGuardTarget: 'Invalid workspace, runtime, or agent identifier.',
+      errInvalidGuardValue: 'Check the input value format and allowed range.',
+      errUnknownGuardField: 'Unsupported guard configuration field.',
+      errNoGuardChanges: 'Modify at least one setting before saving.',
+      errGuardReadFailed: 'Failed to read guard configuration.',
+      errBadGuardConfig: 'CLI returned an unreadable guard configuration.',
+      errGuardWriteFailed: 'Failed to update guard configuration.',
     }
 
     const ZH = {
@@ -377,6 +429,58 @@ window.__ModuleLoader__.load({
       errBadManifest: '发布清单里没有 mopheus 版本。',
       errUpgradeInProgress: '已有升级在进行中。',
       errHttp: '请求失败。',
+      guardTitle: '智能体与运行时守卫配置',
+      guardSub: '按工作区、Runtime 或指定智能体调整 Token 配额与系统资源上限（对应 mopheus guard config）。',
+      guardWorkspace: '工作区',
+      guardRuntime: 'Runtime',
+      guardAgent: '智能体',
+      guardAllRuntimes: '工作区默认（不指定 Runtime）',
+      guardAllAgents: '不指定智能体',
+      guardUseBoundRuntime: '切到其绑定 Runtime',
+      guardLoading: '正在读取守卫配置…',
+      guardEmptyWs: '当前暂无可用工作区，请先刷新环境或切换 Profile。',
+      guardAdvancedShow: '展开系统资源上限（内存 / CPU / 磁盘 / PSI）',
+      guardAdvancedHide: '收起系统资源上限',
+      guardSave: '保存设置',
+      guardSaving: '保存中…',
+      guardDiscard: '放弃修改',
+      guardReset: '重置为上级默认',
+      guardResetConfirm: '确认清除当前层级的动态覆盖并恢复上级默认配置？',
+      guardResetYes: '确认重置',
+      guardSaved: '守卫配置已更新。',
+      guardResetDone: '已恢复上级默认配置。',
+      guardCmdPreview: '对应 CLI 命令',
+      guardTierDefault: '默认',
+      guardTierOverride: '覆盖',
+      guardEnabled: '启用守卫',
+      guardNetTokens: '单任务净 Token 上限',
+      guardTotalTokens: '单任务总 Token 上限',
+      guardMaxTurns: '单任务最大轮次',
+      guardTokenAlarmRatio: 'Token 告警水位（0.50–0.95）',
+      guardBurnWindow: '燃烧速率统计窗口',
+      guardBurnTokens: '窗口最大净 Token',
+      guardIdleTimeout: '空闲看门狗超时',
+      guardTaskRss: '单任务内存 RSS 上限（字节）',
+      guardRuntimeRss: 'Runtime 总内存上限（字节）',
+      guardMaxProcs: '单任务最大进程数',
+      guardAlarmRatio: '内存告警水位（0.50–0.95）',
+      guardMemoryGrace: '内存超限宽限期',
+      guardCpuPercent: '单任务最大 CPU（%）',
+      guardCpuGrace: 'CPU 超限宽限期',
+      guardDiskWriteBytes: '单任务磁盘累计写入上限（字节）',
+      guardDiskWriteRate: '磁盘持续写入速率上限（B/s）',
+      guardMinFreeDisk: '宿主机最小剩余磁盘（字节）',
+      guardDiskGrace: '磁盘 IO 宽限期',
+      guardPsiMem: 'PSI 内存 avg10 阈值（%）',
+      guardPsiIo: 'PSI IO avg10 阈值（%）',
+      guardPsiGrace: 'PSI 压力宽限期',
+      errInvalidGuardTarget: '工作区、Runtime 或智能体 ID 格式无效。',
+      errInvalidGuardValue: '配置项数值或时长格式不合法（比例需在 0.50–0.95，时长形如 30s、5m、1h）。',
+      errUnknownGuardField: '不支持的守卫配置字段。',
+      errNoGuardChanges: '请先修改至少一项配置后再保存。',
+      errGuardReadFailed: '读取守卫配置失败。',
+      errBadGuardConfig: 'CLI 返回的守卫配置无法解析。',
+      errGuardWriteFailed: '更新守卫配置失败。',
     }
 
     const QUICK = [
@@ -1451,6 +1555,97 @@ body[data-ds-dark-theme] .mopheus-root {
   font-size: 11.5px;
   margin: 8px 0 0;
   font-family: var(--dsw-font-mono, var(--ds-font-family-code, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace));
+  word-break: break-all;
+}
+.mopheus-guard-targets {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 10px;
+}
+.mopheus-guard-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 12px;
+}
+@media (max-width: 980px) {
+  .mopheus-guard-targets {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .mopheus-guard-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 600px) {
+  .mopheus-guard-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.mopheus-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--mp-border-soft);
+  background: var(--mp-card-sub);
+}
+.mopheus-field[data-dirty="true"] {
+  border-color: var(--mp-blue);
+  background: color-mix(in srgb, var(--mp-blue) 6%, var(--mp-card));
+}
+.mopheus-field-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.mopheus-field-label {
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--mp-ink-muted);
+}
+.mopheus-field-input {
+  width: 100%;
+  box-sizing: border-box;
+  height: 30px;
+  padding: 0 8px;
+  border-radius: 6px;
+  border: 1px solid var(--mp-border);
+  background: var(--mp-card);
+  color: var(--mp-ink);
+  font-family: var(--dsw-font-mono, var(--ds-font-family-code, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace));
+  font-size: 12px;
+  outline: none;
+}
+.mopheus-field-input:focus {
+  border-color: var(--mp-blue);
+}
+.mopheus-field-hint {
+  font-size: 11px;
+  color: var(--mp-ink-muted);
+}
+.mopheus-switch-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 30px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--mp-ink);
+  cursor: pointer;
+}
+.mopheus-cmd-preview {
+  margin-top: 12px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--mp-border-soft);
+  background: var(--mp-card-sub);
+  font-family: var(--dsw-font-mono, var(--ds-font-family-code, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace));
+  font-size: 11.5px;
+  color: var(--mp-ink-muted);
   word-break: break-all;
 }
 .mopheus-stream {
@@ -3293,7 +3488,429 @@ body[data-ds-dark-theme] .mopheus-root {
       )
     }
 
+    const GUARD_UI_FIELDS = [
+      { key: 'enabled', labelKey: 'guardEnabled', flag: '--enabled', kind: 'bool', advanced: false },
+      { key: 'perTaskMaxNetTokens', labelKey: 'guardNetTokens', flag: '--per-task-max-net-tokens', kind: 'int', unit: 'tokens', sourceKey: 'net_tokens', advanced: false },
+      { key: 'perTaskMaxTotalTokens', labelKey: 'guardTotalTokens', flag: '--per-task-max-total-tokens', kind: 'int', unit: 'tokens', sourceKey: 'total_tokens', advanced: false },
+      { key: 'perTaskMaxTurns', labelKey: 'guardMaxTurns', flag: '--per-task-max-turns', kind: 'int', sourceKey: 'turns', advanced: false },
+      { key: 'tokenAlarmRatio', labelKey: 'guardTokenAlarmRatio', flag: '--token-alarm-ratio', kind: 'float', step: '0.05', min: '0.5', max: '0.95', advanced: false },
+      { key: 'burnRateWindow', labelKey: 'guardBurnWindow', flag: '--burn-rate-window', kind: 'duration', sourceKey: 'burn_rate', advanced: false },
+      { key: 'burnRateMaxTokens', labelKey: 'guardBurnTokens', flag: '--burn-rate-max-tokens', kind: 'int', unit: 'tokens', sourceKey: 'burn_rate', advanced: false },
+      { key: 'idleTimeout', labelKey: 'guardIdleTimeout', flag: '--idle-timeout', kind: 'duration', sourceKey: 'idle', advanced: false },
+      { key: 'perTaskRssBytes', labelKey: 'guardTaskRss', flag: '--per-task-rss-bytes', kind: 'int', unit: 'bytes', sourceKey: 'rss', advanced: true },
+      { key: 'runtimeTotalRssBytes', labelKey: 'guardRuntimeRss', flag: '--runtime-total-rss-bytes', kind: 'int', unit: 'bytes', sourceKey: 'runtime_total_rss', advanced: true },
+      { key: 'maxProcesses', labelKey: 'guardMaxProcs', flag: '--max-processes', kind: 'int', sourceKey: 'process_count', advanced: true },
+      { key: 'alarmRatio', labelKey: 'guardAlarmRatio', flag: '--alarm-ratio', kind: 'float', step: '0.05', min: '0.5', max: '0.95', advanced: true },
+      { key: 'grace', labelKey: 'guardMemoryGrace', flag: '--memory-grace', kind: 'duration', advanced: true },
+      { key: 'perTaskMaxCpuPercent', labelKey: 'guardCpuPercent', flag: '--per-task-max-cpu-percent', kind: 'float', step: '50', sourceKey: 'cpu_percent', advanced: true },
+      { key: 'cpuGrace', labelKey: 'guardCpuGrace', flag: '--cpu-grace', kind: 'duration', advanced: true },
+      { key: 'perTaskMaxDiskWriteBytes', labelKey: 'guardDiskWriteBytes', flag: '--per-task-max-disk-write-bytes', kind: 'int', unit: 'bytes', sourceKey: 'disk_write_bytes', advanced: true },
+      { key: 'perTaskMaxDiskWriteRateBps', labelKey: 'guardDiskWriteRate', flag: '--per-task-max-disk-write-rate-bps', kind: 'int', unit: 'bps', sourceKey: 'disk_write_rate', advanced: true },
+      { key: 'minHostFreeDiskBytes', labelKey: 'guardMinFreeDisk', flag: '--min-host-free-disk-bytes', kind: 'int', unit: 'bytes', sourceKey: 'host_disk_free_bytes', advanced: true },
+      { key: 'diskIoGrace', labelKey: 'guardDiskGrace', flag: '--disk-io-grace', kind: 'duration', advanced: true },
+      { key: 'perTaskMaxPsiMemoryAvg10', labelKey: 'guardPsiMem', flag: '--per-task-max-psi-memory-avg10', kind: 'float', step: '1', sourceKey: 'psi_memory', advanced: true },
+      { key: 'perTaskMaxPsiIoAvg10', labelKey: 'guardPsiIo', flag: '--per-task-max-psi-io-avg10', kind: 'float', step: '1', sourceKey: 'psi_io', advanced: true },
+      { key: 'psiGrace', labelKey: 'guardPsiGrace', flag: '--psi-grace', kind: 'duration', advanced: true },
+    ]
+
+    function GuardConfigCard({ profile, selected, workspaces, workspaceFilter, t }) {
+      const wsOptions = React.useMemo(() => {
+        if (Array.isArray(workspaces) && workspaces.length > 0) return workspaces
+        if (typeof selected?.workspaceId === 'string' && selected.workspaceId !== '') {
+          return [{ id: selected.workspaceId, name: selected.workspaceId }]
+        }
+        return []
+      }, [workspaces, selected])
+
+      const [wsId, setWsId] = React.useState('')
+      const [targets, setTargets] = React.useState({ runtimes: [], agents: [] })
+      const [runtimeId, setRuntimeId] = React.useState('')
+      const [agentId, setAgentId] = React.useState('')
+      const [configLoading, setConfigLoading] = React.useState(false)
+      const [configError, setConfigError] = React.useState(null)
+      const [savedValues, setSavedValues] = React.useState(null)
+      const [draftValues, setDraftValues] = React.useState(null)
+      const [sources, setSources] = React.useState({})
+      const [showAdvanced, setShowAdvanced] = React.useState(false)
+      const [saving, setSaving] = React.useState(false)
+      const [confirmReset, setConfirmReset] = React.useState(false)
+      const [feedback, setFeedback] = React.useState(null)
+
+      React.useEffect(() => {
+        if (wsOptions.length === 0) {
+          setWsId('')
+          return
+        }
+        setWsId((prev) => {
+          if (workspaceFilter !== '__all__' && wsOptions.some((w) => w.id === workspaceFilter)) return workspaceFilter
+          if (prev !== '' && wsOptions.some((w) => w.id === prev)) return prev
+          if (selected?.workspaceId && wsOptions.some((w) => w.id === selected.workspaceId)) return selected.workspaceId
+          return wsOptions[0].id
+        })
+      }, [wsOptions, workspaceFilter, selected])
+
+      React.useEffect(() => {
+        setRuntimeId('')
+        setAgentId('')
+        setFeedback(null)
+        if (!profile || !wsId) {
+          setTargets({ runtimes: [], agents: [] })
+          return
+        }
+        let cancelled = false
+        void request(`/guard/targets?profile=${encodeURIComponent(profile)}&workspaceId=${encodeURIComponent(wsId)}`)
+          .then((data) => {
+            if (cancelled || data?.ok !== true) return
+            setTargets({
+              runtimes: Array.isArray(data.runtimes) ? data.runtimes : [],
+              agents: Array.isArray(data.agents) ? data.agents : [],
+            })
+          })
+          .catch(() => {})
+        return () => { cancelled = true }
+      }, [profile, wsId])
+
+      const loadGuard = React.useCallback(async () => {
+        if (!profile || !wsId) return
+        setConfigLoading(true)
+        setConfigError(null)
+        setConfirmReset(false)
+        try {
+          const qs = `?profile=${encodeURIComponent(profile)}&workspaceId=${encodeURIComponent(wsId)}&runtimeId=${encodeURIComponent(runtimeId)}&agentId=${encodeURIComponent(agentId)}`
+          const data = await request('/guard/config' + qs)
+          if (data?.ok !== true) {
+            setConfigError(errorText(data, t))
+            setSavedValues(null)
+            setDraftValues(null)
+            return
+          }
+          setSavedValues(data.values ?? {})
+          setDraftValues({ ...(data.values ?? {}) })
+          setSources(data.sources ?? {})
+        } catch {
+          setConfigError(t('errHttp'))
+        } finally {
+          setConfigLoading(false)
+        }
+      }, [profile, wsId, runtimeId, agentId, t])
+
+      React.useEffect(() => {
+        if (profile && wsId) void loadGuard()
+      }, [profile, wsId, runtimeId, agentId, loadGuard])
+
+      const dirtyPatch = React.useMemo(() => {
+        if (!savedValues || !draftValues) return {}
+        const patch = {}
+        for (const spec of GUARD_UI_FIELDS) {
+          const cur = draftValues[spec.key]
+          const orig = savedValues[spec.key]
+          if (spec.kind === 'bool') {
+            if (Boolean(cur) !== Boolean(orig)) patch[spec.key] = Boolean(cur)
+          } else if (spec.kind === 'duration') {
+            const curText = String(cur ?? '').trim()
+            if (curText !== String(orig ?? '')) patch[spec.key] = curText
+          } else {
+            const curStr = String(cur ?? '').trim()
+            const curNum = curStr === '' ? NaN : Number(curStr)
+            if (curStr !== String(orig ?? '') && Number.isFinite(curNum)) {
+              patch[spec.key] = curNum
+            } else if (curStr === '' && String(orig ?? '') !== '') {
+              patch[spec.key] = cur
+            }
+          }
+        }
+        return patch
+      }, [savedValues, draftValues])
+
+      const dirtyKeys = Object.keys(dirtyPatch)
+      const selectedAgentObj = targets.agents.find((a) => a.id === agentId) ?? null
+
+      const cmdPreview = React.useMemo(() => {
+        if (!profile || !wsId) return ''
+        const parts = ['mopheus', '--profile', profile, '--workspace-id', wsId, 'guard', 'config']
+        if (dirtyKeys.length === 0) {
+          parts.push('get')
+          if (runtimeId) parts.push('--runtime-id', runtimeId)
+          if (agentId) parts.push('--agent-id', agentId)
+          parts.push('-o', 'json')
+          return parts.join(' ')
+        }
+        parts.push('set')
+        if (runtimeId) parts.push('--runtime-id', runtimeId)
+        if (agentId) parts.push('--agent-id', agentId)
+        for (const spec of GUARD_UI_FIELDS) {
+          if (!(spec.key in dirtyPatch)) continue
+          const val = dirtyPatch[spec.key]
+          if (spec.kind === 'bool') parts.push(`${spec.flag}=${val ? 'true' : 'false'}`)
+          else parts.push(spec.flag, String(val))
+        }
+        return parts.join(' ')
+      }, [profile, wsId, runtimeId, agentId, dirtyKeys, dirtyPatch])
+
+      const savePatch = async () => {
+        if (dirtyKeys.length === 0 || saving) return
+        setSaving(true)
+        setFeedback(null)
+        try {
+          const res = await request('/guard/config', {
+            method: 'POST',
+            body: JSON.stringify({ profile, workspaceId: wsId, runtimeId, agentId, patch: dirtyPatch }),
+          })
+          if (res?.ok !== true) {
+            setFeedback({ ok: false, text: errorText(res, t) })
+            return
+          }
+          if (res.values) {
+            setSavedValues(res.values)
+            setDraftValues({ ...res.values })
+            setSources(res.sources ?? {})
+          } else {
+            await loadGuard()
+          }
+          setFeedback({ ok: true, text: t('guardSaved') })
+        } catch {
+          setFeedback({ ok: false, text: t('errHttp') })
+        } finally {
+          setSaving(false)
+        }
+      }
+
+      const resetScope = async () => {
+        if (saving) return
+        setConfirmReset(false)
+        setSaving(true)
+        setFeedback(null)
+        try {
+          const res = await request('/guard/config', {
+            method: 'POST',
+            body: JSON.stringify({ profile, workspaceId: wsId, runtimeId, agentId, reset: true }),
+          })
+          if (res?.ok !== true) {
+            setFeedback({ ok: false, text: errorText(res, t) })
+            return
+          }
+          if (res.values) {
+            setSavedValues(res.values)
+            setDraftValues({ ...res.values })
+            setSources(res.sources ?? {})
+          } else {
+            await loadGuard()
+          }
+          setFeedback({ ok: true, text: t('guardResetDone') })
+        } catch {
+          setFeedback({ ok: false, text: t('errHttp') })
+        } finally {
+          setSaving(false)
+        }
+      }
+
+      const visibleFields = GUARD_UI_FIELDS.filter((f) => showAdvanced || !f.advanced)
+
+      const formatUnitHint = (spec, val) => {
+        const num = Number(val)
+        if (!Number.isFinite(num) || num < 0) return spec.flag
+        if (spec.unit === 'tokens') return `${formatCompact(num)} · ${spec.flag}`
+        if (spec.unit === 'bytes') return `${formatBytes(num)} · ${spec.flag}`
+        if (spec.unit === 'bps') return `${formatBytes(num)}/s · ${spec.flag}`
+        return spec.flag
+      }
+
+      return h('section', { className: 'mopheus-card' },
+        h('div', { className: 'mopheus-card-head' },
+          h('div', null,
+            h('h2', { className: 'mopheus-card-title' }, t('guardTitle')),
+            h('p', { className: 'mopheus-card-sub' }, t('guardSub')),
+          ),
+          h('button', {
+            type: 'button',
+            className: 'mopheus-btn',
+            onClick: () => void loadGuard(),
+            disabled: configLoading || saving || !wsId,
+          }, configLoading ? t('loading') : t('refresh')),
+        ),
+
+        wsOptions.length === 0
+          ? h('p', { className: 'mopheus-muted' }, t('guardEmptyWs'))
+          : h('div', null,
+              h('div', { className: 'mopheus-guard-targets' },
+                h('div', { className: 'mopheus-mini-stat' },
+                  h('label', { className: 'mopheus-field-label', htmlFor: 'dsh-mopheus-guard-ws' }, t('guardWorkspace')),
+                  h('select', {
+                    id: 'dsh-mopheus-guard-ws',
+                    className: 'mopheus-pill-select',
+                    value: wsId,
+                    disabled: saving,
+                    onChange: (e) => setWsId(e.target.value),
+                  }, wsOptions.map((w) => h('option', { key: w.id, value: w.id }, w.name))),
+                ),
+                h('div', { className: 'mopheus-mini-stat' },
+                  h('label', { className: 'mopheus-field-label', htmlFor: 'dsh-mopheus-guard-rt' }, t('guardRuntime')),
+                  h('select', {
+                    id: 'dsh-mopheus-guard-rt',
+                    className: 'mopheus-pill-select',
+                    value: runtimeId,
+                    disabled: saving,
+                    onChange: (e) => { setRuntimeId(e.target.value); setFeedback(null) },
+                  },
+                    h('option', { value: '' }, t('guardAllRuntimes')),
+                    targets.runtimes.map((rt) => h('option', { key: rt.id, value: rt.id },
+                      `${rt.name}${rt.deviceName ? ` · ${rt.deviceName}` : ''}${rt.statusName ? ` (${rt.statusName})` : ''}`,
+                    )),
+                  ),
+                ),
+                h('div', { className: 'mopheus-mini-stat' },
+                  h('label', { className: 'mopheus-field-label', htmlFor: 'dsh-mopheus-guard-ag' }, t('guardAgent')),
+                  h('select', {
+                    id: 'dsh-mopheus-guard-ag',
+                    className: 'mopheus-pill-select',
+                    value: agentId,
+                    disabled: saving,
+                    onChange: (e) => { setAgentId(e.target.value); setFeedback(null) },
+                  },
+                    h('option', { value: '' }, t('guardAllAgents')),
+                    targets.agents.map((ag) => h('option', { key: ag.id, value: ag.id }, ag.name)),
+                  ),
+                ),
+              ),
+
+              selectedAgentObj && selectedAgentObj.runtimeId && runtimeId !== selectedAgentObj.runtimeId
+                ? h('div', { className: 'mopheus-actions' },
+                    h('button', {
+                      type: 'button',
+                      className: 'mopheus-chip',
+                      onClick: () => {
+                        setRuntimeId(selectedAgentObj.runtimeId)
+                        setAgentId('')
+                        setFeedback(null)
+                      },
+                    }, t('guardUseBoundRuntime')),
+                  )
+                : null,
+
+              configError !== null
+                ? h('p', { className: 'mopheus-error', style: { marginTop: '10px' } }, configError)
+                : configLoading && draftValues === null
+                  ? h('p', { className: 'mopheus-muted', style: { marginTop: '10px' } }, t('guardLoading'))
+                  : draftValues !== null
+                    ? h('div', null,
+                        h('div', { className: 'mopheus-guard-grid' },
+                          visibleFields.map((spec) => {
+                            const isDirty = spec.key in dirtyPatch
+                            const srcInfo = spec.sourceKey ? sources[spec.sourceKey] : null
+                            const isOverride = srcInfo && srcInfo.tier && srcInfo.tier !== 'tier1_builtin'
+                            const val = draftValues[spec.key]
+                            return h('div', {
+                              key: spec.key,
+                              className: 'mopheus-field',
+                              'data-dirty': isDirty ? 'true' : 'false',
+                            },
+                              h('div', { className: 'mopheus-field-head' },
+                                h('span', { className: 'mopheus-field-label' }, t(spec.labelKey)),
+                                srcInfo
+                                  ? h('span', {
+                                      className: 'mopheus-badge-pill',
+                                      'data-tone': isOverride ? 'ok' : undefined,
+                                      title: srcInfo.source || srcInfo.tier,
+                                    }, isOverride ? (srcInfo.source || t('guardTierOverride')) : t('guardTierDefault'))
+                                  : null,
+                              ),
+                              spec.kind === 'bool'
+                                ? h('label', { className: 'mopheus-switch-row' },
+                                    h('input', {
+                                      type: 'checkbox',
+                                      checked: Boolean(val),
+                                      disabled: saving,
+                                      onChange: (e) => {
+                                        setDraftValues((prev) => ({ ...prev, [spec.key]: e.target.checked }))
+                                        setFeedback(null)
+                                      },
+                                    }),
+                                    h('span', null, val ? 'ON' : 'OFF'),
+                                  )
+                                : h('input', {
+                                    className: 'mopheus-field-input',
+                                    type: spec.kind === 'duration' ? 'text' : 'number',
+                                    step: spec.step ?? '1',
+                                    min: spec.min ?? '0',
+                                    max: spec.max,
+                                    value: String(val ?? ''),
+                                    disabled: saving,
+                                    onChange: (e) => {
+                                      const nextVal = e.target.value
+                                      setDraftValues((prev) => ({ ...prev, [spec.key]: nextVal }))
+                                      setFeedback(null)
+                                    },
+                                  }),
+                              h('span', { className: 'mopheus-field-hint mopheus-num' },
+                                spec.kind === 'bool' ? spec.flag : formatUnitHint(spec, val),
+                              ),
+                            )
+                          }),
+                        ),
+
+                        h('div', { className: 'mopheus-cmd-preview', title: cmdPreview },
+                          `${t('guardCmdPreview')}: ${cmdPreview}`,
+                        ),
+
+                        h('div', { className: 'mopheus-actions' },
+                          h('button', {
+                            type: 'button',
+                            className: 'mopheus-btn mopheus-btn-primary',
+                            disabled: dirtyKeys.length === 0 || saving,
+                            onClick: () => void savePatch(),
+                          }, saving ? t('guardSaving') : `${t('guardSave')}${dirtyKeys.length > 0 ? ` (${dirtyKeys.length})` : ''}`),
+                          h('button', {
+                            type: 'button',
+                            className: 'mopheus-btn',
+                            disabled: dirtyKeys.length === 0 || saving,
+                            onClick: () => {
+                              setDraftValues({ ...savedValues })
+                              setFeedback(null)
+                            },
+                          }, t('guardDiscard')),
+                          h('button', {
+                            type: 'button',
+                            className: 'mopheus-btn',
+                            onClick: () => setShowAdvanced((v) => !v),
+                          }, showAdvanced ? t('guardAdvancedHide') : t('guardAdvancedShow')),
+                          confirmReset === false
+                            ? h('button', {
+                                type: 'button',
+                                className: 'mopheus-btn',
+                                disabled: saving,
+                                onClick: () => setConfirmReset(true),
+                              }, t('guardReset'))
+                            : h('div', { className: 'mopheus-row', role: 'alert' },
+                                h('span', { className: 'mopheus-warn' }, t('guardResetConfirm')),
+                                h('button', {
+                                  type: 'button',
+                                  className: 'mopheus-btn mopheus-btn-primary',
+                                  disabled: saving,
+                                  onClick: () => void resetScope(),
+                                }, t('guardResetYes')),
+                                h('button', {
+                                  type: 'button',
+                                  className: 'mopheus-btn',
+                                  onClick: () => setConfirmReset(false),
+                                }, t('cancel')),
+                              ),
+                        ),
+
+                        feedback !== null
+                          ? h('p', {
+                              role: feedback.ok ? 'status' : 'alert',
+                              className: feedback.ok ? 'mopheus-muted' : 'mopheus-error',
+                              style: { marginTop: '8px' },
+                            }, feedback.text)
+                          : null,
+                      )
+                    : null,
+            ),
+      )
+    }
+
     function ConsoleTab({
+      profile, workspaces, workspaceFilter,
       selected, binary, version,
       upgrade, upgradeError, checking, confirming, upgrading, upgradeRun,
       setConfirming, checkUpgrade, startUpgrade,
@@ -3372,6 +3989,8 @@ body[data-ds-dark-theme] .mopheus-root {
                   : null,
               ),
         ),
+
+        h(GuardConfigCard, { profile, selected, workspaces, workspaceFilter, t }),
 
         h('div', { className: 'mopheus-card' },
           h('div', { className: 'mopheus-row' },
@@ -3730,6 +4349,9 @@ body[data-ds-dark-theme] .mopheus-root {
                   t,
                 })
               : h(ConsoleTab, {
+                profile,
+                workspaces: wsList,
+                workspaceFilter,
                 selected,
                 binary,
                 version,
@@ -3800,6 +4422,7 @@ body[data-ds-dark-theme] .mopheus-root {
       aggregateOverview: { value: aggregateOverview },
       OverviewTab: { value: OverviewTab },
       LeaderboardTab: { value: LeaderboardTab },
+      ConsoleTab: { value: ConsoleTab },
     })
     return plugin
   },
