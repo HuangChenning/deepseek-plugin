@@ -55,9 +55,11 @@ window.__ModuleLoader__.load({
       selectedWindowUsage: 'Token usage',
       cacheHitRate: 'Cache hit rate',
       cacheHitSub: 'Cache read share of total input',
-      trendTitle: 'Token trend',
-      trendModeModels: 'By model',
       trendModeDaily: 'Daily trend',
+      dailyChartNote: 'By calendar day · In/Out & Cache split',
+      trendTitleTodayModels: 'Today by model',
+      todayHourlyNote: 'CLI aggregates daily · showing today by model',
+      modelsUnit: 'models',
       trendTotal: 'total',
       trendDailyAvg: 'daily avg',
       win1d: 'Today',
@@ -207,9 +209,11 @@ window.__ModuleLoader__.load({
       selectedWindowUsage: 'Token 消耗',
       cacheHitRate: '缓存命中率',
       cacheHitSub: '缓存读取占比',
-      trendTitle: '用量分布与趋势',
-      trendModeModels: '模型对比',
       trendModeDaily: '每日趋势',
+      dailyChartNote: '按自然日统计 · 输入/输出与缓存堆叠',
+      trendTitleTodayModels: '当日模型分布',
+      todayHourlyNote: 'CLI 暂仅支持按天统计 · 当日展示各模型分布',
+      modelsUnit: '个模型',
       trendTotal: '总量',
       trendDailyAvg: '日均值',
       win1d: '当日',
@@ -876,13 +880,16 @@ body[data-ds-dark-theme] .mopheus-root {
   display: flex;
   gap: 6px;
   padding: 0 4px;
-  height: 16px;
+  min-height: 16px;
+}
+.mopheus-xaxis-models {
+  align-items: flex-start;
 }
 .mopheus-xlabel {
   position: relative;
   flex: 1 1 0;
   min-width: 0;
-  height: 16px;
+  min-height: 16px;
 }
 .mopheus-xlabel-text {
   position: absolute;
@@ -894,6 +901,15 @@ body[data-ds-dark-theme] .mopheus-root {
   color: var(--mp-ink-muted);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+}
+.mopheus-xlabel-model {
+  display: block;
+  text-align: center;
+  font-size: 11px;
+  line-height: 1.3;
+  color: var(--mp-ink-muted);
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 .mopheus-xlabel[data-align="start"] .mopheus-xlabel-text {
   left: 0;
@@ -1602,7 +1618,6 @@ body[data-ds-dark-theme] .mopheus-root {
           segments,
         }
       })
-      const maxBarTotal = Math.max(1, ...bars.map((b) => b.total))
 
       const dailyMap = new Map()
       for (const ws of targetWorkspaces) {
@@ -1813,8 +1828,6 @@ body[data-ds-dark-theme] .mopheus-root {
       return {
         kpi,
         bars,
-        maxBarTotal,
-        legend,
         dailySeries,
         heatmap: {
           cells,
@@ -1953,20 +1966,22 @@ body[data-ds-dark-theme] .mopheus-root {
       t,
     }) {
       const [usageWindow, setUsageWindow] = React.useState('30d')
-      const [trendMode, setTrendMode] = React.useState('models')
       const [inspectedDay, setInspectedDay] = React.useState(null)
       const [inspectedDailyBar, setInspectedDailyBar] = React.useState(null)
+      const [inspectedModelBar, setInspectedModelBar] = React.useState(null)
 
       const guard = renderOverviewGuard(overview, overviewLoading, overviewError, onRetry, t)
       if (guard !== null) return guard
 
       const data = aggregateOverview(overview, workspaceFilter, includeCache, usageWindow, '30d', '30d', '30d', t)
       const selectedSummary = data.bars.find((b) => b.key === usageWindow) ?? data.bars[2]
-      const windowDays = usageWindow === '1d' ? 1 : usageWindow === '7d' ? 7 : 30
+      const isToday = usageWindow === '1d'
+      const windowDays = isToday ? 1 : usageWindow === '7d' ? 7 : 30
       const dailyAvg = selectedSummary.total / windowDays
 
+      const todayModelPlotMax = Math.max(1, ...selectedSummary.segments.map((s) => s.tokens))
       const dailyPlotMax = Math.max(1, ...data.dailySeries.map((d) => d.tokens))
-      const plotMax = trendMode === 'models' ? data.maxBarTotal : dailyPlotMax
+      const plotMax = isToday ? todayModelPlotMax : dailyPlotMax
       const yTicks = [plotMax, plotMax * 0.75, plotMax * 0.5, plotMax * 0.25, 0]
 
       const maxHeatVal = Math.max(
@@ -1995,6 +2010,9 @@ body[data-ds-dark-theme] .mopheus-root {
       const activeDailyBar = inspectedDailyBar === null
         ? null
         : data.dailySeries.find((d) => d.key === inspectedDailyBar) ?? null
+      const activeModelBar = inspectedModelBar === null
+        ? null
+        : selectedSummary.segments.find((s) => s.name === inspectedModelBar) ?? null
 
       return h('div', { className: 'mopheus-shell', style: { margin: 0 } },
         data.kpi.partial
@@ -2072,51 +2090,40 @@ body[data-ds-dark-theme] .mopheus-root {
           h('div', { className: 'mopheus-usage-split' },
             h('div', { className: 'mopheus-usage-col' },
               h('div', { className: 'mopheus-pane-head' },
-                h('div', { className: 'mopheus-pane-title-group' },
-                  h('strong', null, t('trendTitle')),
-                  h('div', { className: 'mopheus-seg', role: 'group' },
-                    h('button', {
-                      type: 'button',
-                      className: 'mopheus-seg-btn',
-                      'aria-pressed': trendMode === 'models',
-                      onClick: () => setTrendMode('models'),
-                    }, t('trendModeModels')),
-                    h('button', {
-                      type: 'button',
-                      className: 'mopheus-seg-btn',
-                      'aria-pressed': trendMode === 'daily',
-                      onClick: () => setTrendMode('daily'),
-                    }, t('trendModeDaily')),
-                  ),
+                h('div', null,
+                  h('strong', null, isToday ? t('trendTitleTodayModels') : t('trendModeDaily')),
+                  h('p', { className: 'mopheus-card-sub' }, isToday ? t('todayHourlyNote') : t('dailyChartNote')),
                 ),
                 h('div', { className: 'mopheus-pane-stats' },
                   h('span', null, h('strong', null, formatCompact(selectedSummary.total)), ` ${t('trendTotal')}`),
                   h('span', null, '|'),
-                  h('span', null, h('strong', null, formatCompact(dailyAvg)), ` ${t('trendDailyAvg')}`),
+                  isToday
+                    ? h('span', null, h('strong', null, String(selectedSummary.segments.length)), ` ${t('modelsUnit')}`)
+                    : h('span', null, h('strong', null, formatCompact(dailyAvg)), ` ${t('trendDailyAvg')}`),
                 ),
               ),
 
-              trendMode === 'models' && data.legend.length > 0
-                ? h('div', { className: 'mopheus-legend' },
-                    data.legend.map((item) => h('div', { key: item.name, className: 'mopheus-legend-item' },
-                      h('span', { className: 'mopheus-swatch', style: { background: item.color } }),
-                      h('span', null, item.name),
-                    )),
-                  )
-                : trendMode === 'daily'
-                  ? h('div', { className: 'mopheus-legend' },
-                      h('div', { className: 'mopheus-legend-item' },
-                        h('span', { className: 'mopheus-swatch', style: { background: MODEL_COLORS[0] } }),
-                        h('span', null, t('tokenSplitDirect')),
-                      ),
-                      includeCache
-                        ? h('div', { className: 'mopheus-legend-item' },
-                            h('span', { className: 'mopheus-swatch', style: { background: MODEL_COLORS[2] } }),
-                            h('span', null, t('tokenSplitCache')),
-                          )
-                        : null,
-                    )
-                  : null,
+              isToday
+                ? (selectedSummary.segments.length > 0
+                    ? h('div', { className: 'mopheus-legend' },
+                        selectedSummary.segments.map((item) => h('div', { key: item.name, className: 'mopheus-legend-item' },
+                          h('span', { className: 'mopheus-swatch', style: { background: item.color } }),
+                          h('span', null, item.name),
+                        )),
+                      )
+                    : null)
+                : h('div', { className: 'mopheus-legend' },
+                    h('div', { className: 'mopheus-legend-item' },
+                      h('span', { className: 'mopheus-swatch', style: { background: MODEL_COLORS[0] } }),
+                      h('span', null, t('tokenSplitDirect')),
+                    ),
+                    includeCache
+                      ? h('div', { className: 'mopheus-legend-item' },
+                          h('span', { className: 'mopheus-swatch', style: { background: MODEL_COLORS[2] } }),
+                          h('span', null, t('tokenSplitCache')),
+                        )
+                      : null,
+                  ),
 
               h('div', { className: 'mopheus-plot-box' },
                 h('div', { className: 'mopheus-yaxis', 'aria-hidden': 'true' },
@@ -2129,28 +2136,23 @@ body[data-ds-dark-theme] .mopheus-root {
                       className: 'mopheus-gridline',
                       style: { top: `${pct}%` },
                     })),
-                    trendMode === 'models'
-                      ? data.bars.map((bar) => {
-                          const totalH = bar.total > 0 ? Math.max(6, Math.round((bar.total / plotMax) * 144)) : 0
+                    isToday
+                      ? selectedSummary.segments.map((seg) => {
+                          const totalH = seg.tokens > 0 ? Math.max(6, Math.round((seg.tokens / plotMax) * 144)) : 0
                           return h('button', {
-                            key: bar.key,
+                            key: seg.name,
                             type: 'button',
                             className: 'mopheus-bar-btn',
-                            'aria-pressed': usageWindow === bar.key,
-                            onClick: () => setUsageWindow(bar.key),
-                            onMouseEnter: () => setUsageWindow(bar.key),
-                            title: `${bar.label}: ${bar.total.toLocaleString()}`,
+                            'aria-pressed': activeModelBar?.name === seg.name,
+                            onClick: () => setInspectedModelBar(seg.name),
+                            onMouseEnter: () => setInspectedModelBar(seg.name),
+                            title: `${seg.name}: ${seg.tokens.toLocaleString()} (${seg.pct.toFixed(1)}%)`,
                           },
                             h('div', { className: 'mopheus-bar-col', style: { height: `${totalH}px` } },
-                              bar.segments.map((seg) => h('div', {
-                                key: seg.name,
+                              h('div', {
                                 className: 'mopheus-bar-seg',
-                                style: {
-                                  height: `${Math.max(2, Math.round((seg.tokens / Math.max(1, bar.total)) * totalH))}px`,
-                                  background: seg.color,
-                                },
-                                title: `${seg.name}: ${seg.tokens.toLocaleString()} (${seg.pct.toFixed(1)}%)`,
-                              })),
+                                style: { height: `${totalH}px`, background: seg.color },
+                              }),
                             ),
                           )
                         })
@@ -2176,12 +2178,16 @@ body[data-ds-dark-theme] .mopheus-root {
                           )
                         }),
                   ),
-                  h('div', { className: 'mopheus-xaxis' },
-                    trendMode === 'models'
-                      ? data.bars.map((bar) => h('span', { key: bar.key, className: 'mopheus-xlabel' },
-                          h('span', { className: 'mopheus-xlabel-text' }, bar.label),
-                        ))
-                      : data.dailySeries.map((day, idx) => {
+                  isToday
+                    ? (selectedSummary.segments.length > 0
+                        ? h('div', { className: 'mopheus-xaxis mopheus-xaxis-models' },
+                            selectedSummary.segments.map((seg) => h('span', { key: seg.name, className: 'mopheus-xlabel' },
+                              h('span', { className: 'mopheus-xlabel-model', title: seg.name }, seg.name),
+                            )),
+                          )
+                        : null)
+                    : h('div', { className: 'mopheus-xaxis' },
+                        data.dailySeries.map((day, idx) => {
                           const len = data.dailySeries.length
                           const step = len <= 7 ? 1 : len <= 14 ? 2 : 4
                           const show = len <= 7 || (idx % step === 0 && (len - 1 - idx >= 2 || idx === len - 1))
@@ -2190,33 +2196,45 @@ body[data-ds-dark-theme] .mopheus-root {
                             show ? h('span', { className: 'mopheus-xlabel-text' }, shortMd(day.date)) : null,
                           )
                         }),
-                  ),
+                      ),
                 ),
               ),
 
-              trendMode === 'models'
+              !isToday && activeDailyBar !== null
                 ? h('div', { className: 'mopheus-inspector' },
-                    h('strong', null, `${selectedSummary.label} · ${t('modelBreakdown')}：${selectedSummary.total.toLocaleString()}`),
-                    selectedSummary.segments.length === 0
-                      ? h('span', { className: 'mopheus-muted' }, t('noTokenData'))
-                      : selectedSummary.segments.map((seg) => h('div', { key: seg.name, className: 'mopheus-breakdown-row' },
-                          h('span', { className: 'mopheus-legend-item' },
-                            h('span', { className: 'mopheus-swatch', style: { background: seg.color } }),
-                            h('span', null, seg.name),
-                          ),
-                          h('span', { className: 'mopheus-num' }, `${formatCompact(seg.tokens)} (${seg.pct.toFixed(1)}%)`),
-                        )),
-                  )
-                : activeDailyBar !== null
-                  ? h('div', { className: 'mopheus-inspector' },
-                      h('div', { className: 'mopheus-breakdown-row' },
-                        h('strong', { className: 'mopheus-num' }, activeDailyBar.date),
-                        h('span', { className: 'mopheus-num' },
-                          `${formatCompact(activeDailyBar.tokens)} Tokens (${t('tokenSplitDirect')} ${formatCompact(activeDailyBar.inputOutput)}) · ${activeDailyBar.calls} ${t('heatmapCallsUnit')}`,
-                        ),
+                    h('div', { className: 'mopheus-breakdown-row' },
+                      h('strong', { className: 'mopheus-num' }, activeDailyBar.date),
+                      h('span', { className: 'mopheus-num' },
+                        `${formatCompact(activeDailyBar.tokens)} Tokens (${t('tokenSplitDirect')} ${formatCompact(activeDailyBar.inputOutput)}) · ${activeDailyBar.calls} ${t('heatmapCallsUnit')}`,
                       ),
-                    )
-                  : null,
+                    ),
+                  )
+                : (isToday && activeModelBar !== null
+                    ? h('div', { className: 'mopheus-inspector' },
+                        h('div', { className: 'mopheus-breakdown-row' },
+                          h('span', { className: 'mopheus-legend-item' },
+                            h('span', { className: 'mopheus-swatch', style: { background: activeModelBar.color } }),
+                            h('strong', null, activeModelBar.name),
+                          ),
+                          h('span', { className: 'mopheus-num' },
+                            `${formatCompact(activeModelBar.tokens)} (${activeModelBar.pct.toFixed(1)}%) · ${t('tokenSplitDirect')} ${formatCompact(activeModelBar.inputOutput)}`,
+                          ),
+                        ),
+                      )
+                    : null),
+
+              h('div', { className: 'mopheus-inspector' },
+                h('strong', null, `${selectedSummary.label} · ${t('modelBreakdown')}：${selectedSummary.total.toLocaleString()}`),
+                selectedSummary.segments.length === 0
+                  ? h('span', { className: 'mopheus-muted' }, t('noTokenData'))
+                  : selectedSummary.segments.map((seg) => h('div', { key: seg.name, className: 'mopheus-breakdown-row' },
+                      h('span', { className: 'mopheus-legend-item' },
+                        h('span', { className: 'mopheus-swatch', style: { background: seg.color } }),
+                        h('span', null, seg.name),
+                      ),
+                      h('span', { className: 'mopheus-num' }, `${formatCompact(seg.tokens)} (${seg.pct.toFixed(1)}%)`),
+                    )),
+              ),
             ),
 
             h('div', { className: 'mopheus-usage-col' },

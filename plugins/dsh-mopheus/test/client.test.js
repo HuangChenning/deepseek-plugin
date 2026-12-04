@@ -269,8 +269,47 @@ test('OverviewTab keeps usage bars and heatmap while LeaderboardTab renders all 
   }))
   assert.ok(overviewText.includes('kpiWorkspaces'))
   assert.ok(overviewText.includes('usageCardTitle'))
+  assert.ok(overviewText.includes('trendModeDaily'))
+  assert.ok(overviewText.includes('modelBreakdown'))
   assert.ok(overviewText.includes('heatmapTitle'))
+  assert.ok(!overviewText.includes('trendModeModels'))
   assert.ok(!overviewText.includes('leaderboardTitle'))
+
+  // 切换到「当日」窗口时，左侧图表切换为当日各模型分布柱状图。
+  const todayPlugin = factory((name) => {
+    assert.equal(name, 'react')
+    return {
+      createElement: (type, props, ...children) => ({ type, props, children }),
+      useState: (initial) => [initial === '30d' ? '1d' : initial, () => {}],
+      useEffect: () => {},
+      useCallback: (fn) => fn,
+    }
+  })
+  const todayOverview = {
+    ...overview,
+    byWorkspace: {
+      'ws-1': {
+        ...overview.byWorkspace['ws-1'],
+        models: {
+          ...overview.byWorkspace['ws-1'].models,
+          '1d': { 'MiniMax-M3': { input: 60, output: 20, cacheRead: 100, cacheWrite: 0 } },
+        },
+      },
+    },
+  }
+  const todayText = collectText(todayPlugin.OverviewTab({
+    overview: todayOverview,
+    overviewLoading: false,
+    overviewError: null,
+    onRetry: () => {},
+    workspaceFilter: '__all__',
+    includeCache: true,
+    heatmapMetric: 'calls',
+    setHeatmapMetric: () => {},
+    t,
+  }))
+  assert.ok(todayText.includes('trendTitleTodayModels'))
+  assert.ok(todayText.includes('MiniMax-M3'))
 
   const leaderboardText = collectText(plugin.LeaderboardTab({
     overview,
