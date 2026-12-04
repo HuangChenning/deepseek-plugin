@@ -1,0 +1,6 @@
+# Bundle patch layer: the row loads the package's Host half; the `dsh.client`
+# declaration makes the web app load `./client` as the browser half.
+- insert:
+    - id: dsh-mopheus
+      name: dsh-mopheus
+      config: {}

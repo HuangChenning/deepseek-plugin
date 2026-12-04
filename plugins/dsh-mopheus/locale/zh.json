@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Mopheus",
+    "description": "在左侧栏添加 Mopheus 入口。面板列出 mopheus CLI 的 profile，可切换后续命令使用的 profile，并在该 profile 上执行 mopheus 子命令。面板显示 CLI 版本、所选 profile 的服务端和工作区，并在 profile 没有 token 时提示。打开面板时还会检查已发布的 mopheus CLI 版本，发现新版本时提供升级按钮；检查只读取公开的发布清单，只有在你点击并确认后才会运行 mopheus upgrade 替换本机二进制。命令以 `--profile <所选>` 执行，可能创建、修改或删除 Mopheus 资源，请像使用 CLI 一样谨慎。参数以数组传给子进程，不经过 shell，命令输入里也不能再覆盖 `--profile`。"
+  }
+}
