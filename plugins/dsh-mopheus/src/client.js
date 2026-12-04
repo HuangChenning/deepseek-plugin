@@ -22,6 +22,7 @@ window.__ModuleLoader__.load({
     const EN = {
       title: 'Mopheus',
       tabOverview: 'Overview',
+      tabLeaderboard: 'Leaderboards',
       tabConsole: 'Console',
       profile: 'Profile',
       cliActive: 'CLI active',
@@ -91,7 +92,6 @@ window.__ModuleLoader__.load({
       leaderboardEmpty: 'No user activity recorded in this window.',
       topWorkspaceLabel: 'Top workspace',
       topAgentLabel: 'Top agent',
-      agentAttribShared: 'Multi-user ws · not split by user',
       agentLeaderboardTitle: 'Agent leaderboard',
       agentLeaderboardEmpty: 'No agent activity recorded in this window.',
       agentWorkspaceTag: 'Workspace',
@@ -175,6 +175,7 @@ window.__ModuleLoader__.load({
     const ZH = {
       title: 'Mopheus',
       tabOverview: '概览',
+      tabLeaderboard: '排行榜',
       tabConsole: '控制台',
       profile: 'Profile',
       cliActive: 'CLI 当前',
@@ -244,7 +245,6 @@ window.__ModuleLoader__.load({
       leaderboardEmpty: '该时间窗口内暂无使用者调用记录。',
       topWorkspaceLabel: '最多 Workspace',
       topAgentLabel: '最多智能体',
-      agentAttribShared: '多人共享 · 暂未按人拆分',
       agentLeaderboardTitle: '智能体使用排行',
       agentLeaderboardEmpty: '该时间窗口内暂无智能体调用记录。',
       agentWorkspaceTag: '所属区',
@@ -1122,12 +1122,6 @@ body[data-ds-dark-theme] .mopheus-root {
   line-height: 1.35;
   overflow-wrap: anywhere;
 }
-.mopheus-attrib-muted {
-  color: var(--mp-ink-muted);
-  font-size: 11.5px;
-  line-height: 1.35;
-  overflow-wrap: anywhere;
-}
 .mopheus-attrib-tag {
   color: var(--mp-ink-muted);
   font-size: 11.5px;
@@ -1958,26 +1952,7 @@ body[data-ds-dark-theme] .mopheus-root {
       )
     }
 
-    function OverviewTab({
-      overview, overviewLoading, overviewError, onRetry,
-      workspaceFilter, setWorkspaceFilter, includeCache,
-      heatmapMetric, setHeatmapMetric,
-      userWindow, setUserWindow,
-      t,
-    }) {
-      const [usageWindow, setUsageWindow] = React.useState('30d')
-      const [wsWindow, setWsWindow] = React.useState('30d')
-      const [wsSortKey, setWsSortKey] = React.useState('tokens')
-      const [wsSortDir, setWsSortDir] = React.useState('desc')
-      const [agentWindow, setAgentWindow] = React.useState('30d')
-      const [agentSortKey, setAgentSortKey] = React.useState('tokens')
-      const [agentSortDir, setAgentSortDir] = React.useState('desc')
-      const [trendMode, setTrendMode] = React.useState('models')
-      const [inspectedDay, setInspectedDay] = React.useState(null)
-      const [inspectedDailyBar, setInspectedDailyBar] = React.useState(null)
-      const [sortKey, setSortKey] = React.useState('tokens')
-      const [sortDir, setSortDir] = React.useState('desc')
-
+    function renderOverviewGuard(overview, overviewLoading, overviewError, onRetry, t) {
       if (overviewError !== null) {
         return h('div', { className: 'mopheus-card', role: 'alert' },
           h('p', { className: 'mopheus-error' }, overviewError),
@@ -1999,7 +1974,24 @@ body[data-ds-dark-theme] .mopheus-root {
         )
       }
 
-      const data = aggregateOverview(overview, workspaceFilter, includeCache, usageWindow, wsWindow, agentWindow, userWindow, t)
+      return null
+    }
+
+    function OverviewTab({
+      overview, overviewLoading, overviewError, onRetry,
+      workspaceFilter, includeCache,
+      heatmapMetric, setHeatmapMetric,
+      t,
+    }) {
+      const [usageWindow, setUsageWindow] = React.useState('30d')
+      const [trendMode, setTrendMode] = React.useState('models')
+      const [inspectedDay, setInspectedDay] = React.useState(null)
+      const [inspectedDailyBar, setInspectedDailyBar] = React.useState(null)
+
+      const guard = renderOverviewGuard(overview, overviewLoading, overviewError, onRetry, t)
+      if (guard !== null) return guard
+
+      const data = aggregateOverview(overview, workspaceFilter, includeCache, usageWindow, '30d', '30d', '30d', t)
       const selectedSummary = data.bars.find((b) => b.key === usageWindow) ?? data.bars[2]
       const windowDays = usageWindow === '1d' ? 1 : usageWindow === '7d' ? 7 : 30
       const dailyAvg = selectedSummary.total / windowDays
@@ -2027,6 +2019,68 @@ body[data-ds-dark-theme] .mopheus-root {
           monthColumns.push('')
         }
       }
+
+      const activeDay = inspectedDay === null
+        ? null
+        : data.heatmap.cells.find((c) => !c.pad && c.key === inspectedDay) ?? null
+      const activeDailyBar = inspectedDailyBar === null
+        ? null
+        : data.dailySeries.find((d) => d.key === inspectedDailyBar) ?? null
+
+      return h('div', { className: 'mopheus-shell', style: { margin: 0 } },
+        data.kpi.partial
+          ? h('div', { className: 'mopheus-card', role: 'status' },
+              h('p', { className: 'mopheus-warn' }, t('partialWarning')),
+            )
+          : null,
+
+        h('div', { className: 'mopheus-kpi-grid' },
+          h('div', { className: 'mopheus-kpi-card', 'data-tone': 'blue' },
+            h('div', { className: 'mopheus-kpi-label' }, t('kpiWorkspaces')),
+            h('div', { className: 'mopheus-kpi-value' }, data.kpi.workspaceCount.toLocaleString()),
+            h('div', { className: 'mopheus-kpi-sub' }, t('kpiWorkspacesSub')),
+          ),
+          h('div', { className: 'mopheus-kpi-card', 'data-tone': 'violet' },
+            h('div', { className: 'mopheus-kpi-label' }, t('kpiAgents')),
+            h('div', { className: 'mopheus-kpi-value' }, data.kpi.agentCount.toLocaleString()),
+            h('div', { className: 'mopheus-kpi-sub' }, t('kpiAgentsSub')),
+          ),
+          h('div', { className: 'mopheus-kpi-card', 'data-tone': 'emerald' },
+            h('div', { className: 'mopheus-kpi-label' }, t('kpiSkills')),
+            h('div', { className: 'mopheus-kpi-value' }, data.kpi.skillCount.toLocaleString()),
+            h('div', { className: 'mopheus-kpi-sub' }, t('kpiSkillsSub')),
+          ),
+          h('div', { className: 'mopheus-kpi-card', 'data-tone': 'amber' },
+            h('div', { className: 'mopheus-kpi-label' }, t('kpiScheduleJobs')),
+            h('div', { className: 'mopheus-kpi-value' }, data.kpi.scheduleJobCount.toLocaleString()),
+            h('div', { className: 'mopheus-kpi-sub' },
+              `${data.kpi.activeScheduleJobCount} / ${data.kpi.scheduleJobCount} ${t('kpiActiveOfTotal')}`
+              + (data.kpi.otherJobCount > 0 ? ` · +${data.kpi.otherJobCount} ${t('kpiOtherJobs')}` : ''),
+            ),
+          ),
+        ),
+      )
+    }
+
+    function LeaderboardTab({
+      overview, overviewLoading, overviewError, onRetry,
+      workspaceFilter, setWorkspaceFilter, includeCache,
+      userWindow, setUserWindow,
+      t,
+    }) {
+      const [wsWindow, setWsWindow] = React.useState('30d')
+      const [wsSortKey, setWsSortKey] = React.useState('tokens')
+      const [wsSortDir, setWsSortDir] = React.useState('desc')
+      const [agentWindow, setAgentWindow] = React.useState('30d')
+      const [agentSortKey, setAgentSortKey] = React.useState('tokens')
+      const [agentSortDir, setAgentSortDir] = React.useState('desc')
+      const [sortKey, setSortKey] = React.useState('tokens')
+      const [sortDir, setSortDir] = React.useState('desc')
+
+      const guard = renderOverviewGuard(overview, overviewLoading, overviewError, onRetry, t)
+      if (guard !== null) return guard
+
+      const data = aggregateOverview(overview, workspaceFilter, includeCache, '30d', wsWindow, agentWindow, userWindow, t)
 
       const toggleWsSort = (key) => {
         if (wsSortKey === key) setWsSortDir((d) => (d === 'desc' ? 'asc' : 'desc'))
@@ -2075,45 +2129,12 @@ body[data-ds-dark-theme] .mopheus-root {
       const topUsers = sortedUsers.slice(0, 10)
       const maxUserTokens = Math.max(1, ...sortedUsers.map((u) => u.tokens))
 
-      const activeDay = inspectedDay === null
-        ? null
-        : data.heatmap.cells.find((c) => !c.pad && c.key === inspectedDay) ?? null
-      const activeDailyBar = inspectedDailyBar === null
-        ? null
-        : data.dailySeries.find((d) => d.key === inspectedDailyBar) ?? null
-
       return h('div', { className: 'mopheus-shell', style: { margin: 0 } },
         data.kpi.partial
           ? h('div', { className: 'mopheus-card', role: 'status' },
               h('p', { className: 'mopheus-warn' }, t('partialWarning')),
             )
           : null,
-
-        h('div', { className: 'mopheus-kpi-grid' },
-          h('div', { className: 'mopheus-kpi-card', 'data-tone': 'blue' },
-            h('div', { className: 'mopheus-kpi-label' }, t('kpiWorkspaces')),
-            h('div', { className: 'mopheus-kpi-value' }, data.kpi.workspaceCount.toLocaleString()),
-            h('div', { className: 'mopheus-kpi-sub' }, t('kpiWorkspacesSub')),
-          ),
-          h('div', { className: 'mopheus-kpi-card', 'data-tone': 'violet' },
-            h('div', { className: 'mopheus-kpi-label' }, t('kpiAgents')),
-            h('div', { className: 'mopheus-kpi-value' }, data.kpi.agentCount.toLocaleString()),
-            h('div', { className: 'mopheus-kpi-sub' }, t('kpiAgentsSub')),
-          ),
-          h('div', { className: 'mopheus-kpi-card', 'data-tone': 'emerald' },
-            h('div', { className: 'mopheus-kpi-label' }, t('kpiSkills')),
-            h('div', { className: 'mopheus-kpi-value' }, data.kpi.skillCount.toLocaleString()),
-            h('div', { className: 'mopheus-kpi-sub' }, t('kpiSkillsSub')),
-          ),
-          h('div', { className: 'mopheus-kpi-card', 'data-tone': 'amber' },
-            h('div', { className: 'mopheus-kpi-label' }, t('kpiScheduleJobs')),
-            h('div', { className: 'mopheus-kpi-value' }, data.kpi.scheduleJobCount.toLocaleString()),
-            h('div', { className: 'mopheus-kpi-sub' },
-              `${data.kpi.activeScheduleJobCount} / ${data.kpi.scheduleJobCount} ${t('kpiActiveOfTotal')}`
-              + (data.kpi.otherJobCount > 0 ? ` · +${data.kpi.otherJobCount} ${t('kpiOtherJobs')}` : ''),
-            ),
-          ),
-        ),
 
         h('section', { className: 'mopheus-card' },
           h('div', { className: 'mopheus-card-head' },
@@ -2421,6 +2442,82 @@ body[data-ds-dark-theme] .mopheus-root {
             ),
           ),
         ),
+      )
+    }
+
+    function LeaderboardTab({
+      overview, overviewLoading, overviewError, onRetry,
+      workspaceFilter, setWorkspaceFilter, includeCache,
+      userWindow, setUserWindow,
+      t,
+    }) {
+      const [wsWindow, setWsWindow] = React.useState('30d')
+      const [wsSortKey, setWsSortKey] = React.useState('tokens')
+      const [wsSortDir, setWsSortDir] = React.useState('desc')
+      const [agentWindow, setAgentWindow] = React.useState('30d')
+      const [agentSortKey, setAgentSortKey] = React.useState('tokens')
+      const [agentSortDir, setAgentSortDir] = React.useState('desc')
+      const [sortKey, setSortKey] = React.useState('tokens')
+      const [sortDir, setSortDir] = React.useState('desc')
+
+      const guard = renderOverviewGuard(overview, overviewLoading, overviewError, onRetry, t)
+      if (guard !== null) return guard
+
+      const data = aggregateOverview(overview, workspaceFilter, includeCache, '30d', wsWindow, agentWindow, userWindow, t)
+
+      const toggleWsSort = (key) => {
+        if (wsSortKey === key) setWsSortDir((d) => (d === 'desc' ? 'asc' : 'desc'))
+        else {
+          setWsSortKey(key)
+          setWsSortDir('desc')
+        }
+      }
+
+      const sortedWorkspaces = [...data.workspaceRankings].sort((a, b) => {
+        const av = a[wsSortKey] ?? -1
+        const bv = b[wsSortKey] ?? -1
+        return wsSortDir === 'desc' ? bv - av : av - bv
+      })
+      const maxWsTokens = Math.max(1, ...sortedWorkspaces.map((w) => w.tokens))
+
+      const toggleAgentSort = (key) => {
+        if (agentSortKey === key) setAgentSortDir((d) => (d === 'desc' ? 'asc' : 'desc'))
+        else {
+          setAgentSortKey(key)
+          setAgentSortDir('desc')
+        }
+      }
+
+      const sortedAgents = [...data.agents].sort((a, b) => {
+        const av = a[agentSortKey] ?? -1
+        const bv = b[agentSortKey] ?? -1
+        return agentSortDir === 'desc' ? bv - av : av - bv
+      })
+      const topAgents = sortedAgents.slice(0, 10)
+      const maxAgentTokens = Math.max(1, ...sortedAgents.map((a) => a.tokens))
+
+      const toggleSort = (key) => {
+        if (sortKey === key) setSortDir((d) => (d === 'desc' ? 'asc' : 'desc'))
+        else {
+          setSortKey(key)
+          setSortDir('desc')
+        }
+      }
+
+      const sortedUsers = [...data.users].sort((a, b) => {
+        const av = a[sortKey] ?? -1
+        const bv = b[sortKey] ?? -1
+        return sortDir === 'desc' ? bv - av : av - bv
+      })
+      const topUsers = sortedUsers.slice(0, 10)
+      const maxUserTokens = Math.max(1, ...sortedUsers.map((u) => u.tokens))
+
+      return h('div', { className: 'mopheus-shell', style: { margin: 0 } },
+        data.kpi.partial
+          ? h('div', { className: 'mopheus-card', role: 'status' },
+              h('p', { className: 'mopheus-warn' }, t('partialWarning')),
+            )
+          : null,
 
         h('section', { className: 'mopheus-card' },
           h('div', { className: 'mopheus-card-head' },
@@ -2665,42 +2762,34 @@ body[data-ds-dark-theme] .mopheus-root {
                     h('span', null, `${t('tokenSplitDirect')}: ${formatCompact(user.inputOutput)}`),
                     h('span', null, `${t('tokenSplitCache')}: ${formatCompact(user.cache)}`),
                   ),
-                  h('div', { className: 'mopheus-user-attrib' },
-                    h('div', {
-                      className: 'mopheus-attrib-item',
-                      title: user.topWorkspace === null
-                        ? undefined
-                        : `${user.topWorkspace.name}: ${user.topWorkspace.tokens.toLocaleString()} Tokens`,
-                    },
-                      h('div', { className: 'mopheus-attrib-head' },
-                        h('span', { className: 'mopheus-attrib-label' }, t('topWorkspaceLabel')),
-                        user.topWorkspace === null
-                          ? h('span', { className: 'mopheus-muted' }, '—')
-                          : h('span', { className: 'mopheus-attrib-tag mopheus-num' }, formatCompact(user.topWorkspace.tokens)),
-                      ),
-                      user.topWorkspace === null
-                        ? null
-                        : h('div', { className: 'mopheus-attrib-name' }, user.topWorkspace.name),
-                    ),
-                    h('div', {
-                      className: 'mopheus-attrib-item',
-                      title: user.topAgent !== null
-                        ? `${user.topAgent.agentName}: ${user.topAgent.tokens.toLocaleString()} Tokens`
-                        : (user.topWorkspace !== null ? t('agentAttribShared') : undefined),
-                    },
-                      h('div', { className: 'mopheus-attrib-head' },
-                        h('span', { className: 'mopheus-attrib-label' }, t('topAgentLabel')),
-                        user.topAgent === null
-                          ? h('span', { className: 'mopheus-attrib-tag' }, '—')
-                          : h('span', { className: 'mopheus-attrib-tag mopheus-num' }, formatCompact(user.topAgent.tokens)),
-                      ),
-                      user.topAgent !== null
-                        ? h('div', { className: 'mopheus-attrib-name' }, user.topAgent.agentName)
-                        : (user.topWorkspace !== null
-                          ? h('div', { className: 'mopheus-attrib-muted' }, t('agentAttribShared'))
-                          : null),
-                    ),
-                  ),
+                  user.topWorkspace !== null || user.topAgent !== null
+                    ? h('div', { className: 'mopheus-user-attrib' },
+                        user.topWorkspace !== null
+                          ? h('div', {
+                              className: 'mopheus-attrib-item',
+                              title: `${user.topWorkspace.name}: ${user.topWorkspace.tokens.toLocaleString()} Tokens`,
+                            },
+                              h('div', { className: 'mopheus-attrib-head' },
+                                h('span', { className: 'mopheus-attrib-label' }, t('topWorkspaceLabel')),
+                                h('span', { className: 'mopheus-attrib-tag mopheus-num' }, formatCompact(user.topWorkspace.tokens)),
+                              ),
+                              h('div', { className: 'mopheus-attrib-name' }, user.topWorkspace.name),
+                            )
+                          : null,
+                        user.topAgent !== null
+                          ? h('div', {
+                              className: 'mopheus-attrib-item',
+                              title: `${user.topAgent.agentName}: ${user.topAgent.tokens.toLocaleString()} Tokens`,
+                            },
+                              h('div', { className: 'mopheus-attrib-head' },
+                                h('span', { className: 'mopheus-attrib-label' }, t('topAgentLabel')),
+                                h('span', { className: 'mopheus-attrib-tag mopheus-num' }, formatCompact(user.topAgent.tokens)),
+                              ),
+                              h('div', { className: 'mopheus-attrib-name' }, user.topAgent.agentName),
+                            )
+                          : null,
+                      )
+                    : null,
                 )),
               ),
         ),
@@ -3014,6 +3103,13 @@ body[data-ds-dark-theme] .mopheus-root {
                   type: 'button',
                   role: 'tab',
                   className: 'mopheus-tab',
+                  'aria-selected': activeTab === 'leaderboard',
+                  onClick: () => setActiveTab('leaderboard'),
+                }, t('tabLeaderboard')),
+                h('button', {
+                  type: 'button',
+                  role: 'tab',
+                  className: 'mopheus-tab',
                   'aria-selected': activeTab === 'console',
                   onClick: () => setActiveTab('console'),
                 }, t('tabConsole')),
@@ -3034,7 +3130,7 @@ body[data-ds-dark-theme] .mopheus-root {
               }, profiles.map((item) => h('option', { key: item.name, value: item.name },
                 item.name + (item.name === active ? ' · ' + t('cliActive') : '')))),
 
-              activeTab === 'overview' && wsList.length > 0
+              activeTab !== 'console' && wsList.length > 0
                 ? h('select', {
                     id: 'dsh-mopheus-ws-filter',
                     className: 'mopheus-pill-select',
@@ -3047,7 +3143,7 @@ body[data-ds-dark-theme] .mopheus-root {
                   )
                 : null,
 
-              activeTab === 'overview'
+              activeTab !== 'console'
                 ? h('div', { className: 'mopheus-seg', role: 'group', 'aria-label': t('tokenScope') },
                     h('button', {
                       type: 'button',
@@ -3110,15 +3206,25 @@ body[data-ds-dark-theme] .mopheus-root {
                 overviewError,
                 onRetry: () => void loadOverview(profile, true),
                 workspaceFilter,
-                setWorkspaceFilter,
                 includeCache,
                 heatmapMetric,
                 setHeatmapMetric,
-                userWindow,
-                setUserWindow,
                 t,
               })
-            : h(ConsoleTab, {
+            : activeTab === 'leaderboard'
+              ? h(LeaderboardTab, {
+                  overview,
+                  overviewLoading,
+                  overviewError,
+                  onRetry: () => void loadOverview(profile, true),
+                  workspaceFilter,
+                  setWorkspaceFilter,
+                  includeCache,
+                  userWindow,
+                  setUserWindow,
+                  t,
+                })
+              : h(ConsoleTab, {
                 selected,
                 binary,
                 version,
