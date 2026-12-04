@@ -6,6 +6,9 @@
  * 的做法一致）。路由只做三件事：读 profile 列表、用所选 profile 执行一条
  * mopheus 子命令、以及检测 CLI 是否有新版本。
  */
+import { homedir } from 'node:os'
+import { join } from 'node:path'
+
 import {
   buildInvocation,
   MAX_TIMEOUT_MS,
@@ -14,8 +17,10 @@ import {
   RequestError,
   resolveBinary,
   runMorpheus,
+  validateProfile,
   validateRunRequest,
 } from './morpheus.js'
+import { createOverviewFetcher, DEFAULT_OVERVIEW_TTL_MS } from './overview.js'
 import {
   createUpgradeChecker,
   DEFAULT_CHECK_TTL_MS,
@@ -24,8 +29,11 @@ import {
   runUpgrade,
 } from './upgrade.js'
 
+const DEFAULT_TASK_CACHE_DIR = join(homedir(), '.dsh', 'storages', 'dsh-mopheus')
+
 const STATE_PATH = '/api/dsh-mopheus/state'
 const RUN_PATH = '/api/dsh-mopheus/run'
+const OVERVIEW_PATH = '/api/dsh-mopheus/overview'
 const UPGRADE_PATH = '/api/dsh-mopheus/upgrade'
 const UPGRADE_RUN_PATH = '/api/dsh-mopheus/upgrade/run'
 const MAX_BODY_BYTES = 64 * 1024
@@ -183,6 +191,24 @@ async function handleUpgrade(request, response, checkUpgrade) {
   writeJson(response, 200, result)
 }
 
+export async function handleOverview(request, response, getOverview) {
+  if (request.method !== 'GET') {
+    writeJson(response, 405, { ok: false, code: 'methodNotAllowed', error: '只支持 GET' })
+    return
+  }
+  const url = new URL(request.url ?? '/', 'http://localhost')
+  const profileParam = url.searchParams.get('profile') ?? ''
+  let profile
+  try {
+    profile = validateProfile(profileParam)
+  } catch (error) {
+    writeJson(response, 400, { ok: false, code: error.code ?? 'invalidProfile', error: error.message })
+    return
+  }
+  const result = await getOverview({ profile, force: url.searchParams.get('refresh') === '1' })
+  writeJson(response, 200, result)
+}
+
 /** 同一时刻只允许一个升级：并发替换同一个二进制没有意义，也会互相打断。 */
 let upgradeInFlight = false
 
@@ -222,6 +248,12 @@ export function apply(ctx, config = {}) {
   const manifestUrl = typeof config?.manifestUrl === 'string' && config.manifestUrl.trim() !== ''
     ? config.manifestUrl.trim()
     : DEFAULT_MANIFEST_URL
+  const getOverview = createOverviewFetcher({
+    binary: options.binary,
+    timeoutMs: options.timeoutMs,
+    ttlMs: normalizeTtl(config?.overviewCacheTtlMs ?? DEFAULT_OVERVIEW_TTL_MS),
+    cacheDir: DEFAULT_TASK_CACHE_DIR,
+  })
   const checkUpgrade = createUpgradeChecker({
     binary: options.binary,
     timeoutMs: options.timeoutMs,
@@ -250,6 +282,11 @@ export function apply(ctx, config = {}) {
       path: RUN_PATH,
       handler: (request, response) => handleRun(request, response, options),
     })
+    const disposeOverview = ctx.webServer.register({
+      kind: 'exact',
+      path: OVERVIEW_PATH,
+      handler: (request, response) => handleOverview(request, response, getOverview),
+    })
     const disposeUpgrade = ctx.webServer.register({
       kind: 'exact',
       path: UPGRADE_PATH,
@@ -261,8 +298,10 @@ export function apply(ctx, config = {}) {
       handler: (request, response) => handleUpgradeRun(request, response, upgradeRunner),
     })
     return () => {
+      getOverview.dispose?.()
       disposeState()
       disposeRun()
+      disposeOverview()
       disposeUpgrade()
       disposeUpgradeRun()
     }

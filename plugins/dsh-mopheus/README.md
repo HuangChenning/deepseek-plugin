@@ -39,16 +39,19 @@ entry.
 
 1. Click the **Mopheus** icon in the left sidebar. It sits among the sidebar's
    global panel icons; clicking it opens the central panel.
-2. The **Profile** selector lists every profile from `mopheus profile list`.
-   Switching it changes the profile passed to every subsequent command; the
-   choice is remembered in this browser's `localStorage`.
-3. Type a subcommand without the leading `mopheus`, for example
-   `ticket list --limit 10`, and press **Run**. The selected profile is applied
+2. The **Profile** selector at the top lists every profile from
+   `mopheus profile list`. Switching it changes the profile used across every
+   tab; the choice is remembered in this browser's `localStorage`.
+3. The **Overview** tab (default) aggregates workspace capacity (workspaces,
+   agents, skills, scheduled jobs), stacked model/daily token usage across
+   Today / 7 days / 30 days with cache hit rate, a 22-week daily activity
+   heatmap (by calls or tokens), and a sortable user card leaderboard. You can
+   filter to a specific workspace or toggle cache token inclusion
+   instantaneously.
+4. The **Console** tab runs arbitrary `mopheus` subcommands without the leading
+   `mopheus` (for example `ticket list --limit 10`), provides **Quick queries**,
+   and checks/runs `mopheus upgrade`. The selected profile is applied
    automatically as `--profile <selected>`.
-4. **Quick queries** run common read commands: workspaces, tickets, agents,
-   projects, teams, skills, jobs, inbox, and usage.
-5. The panel reports the CLI version, the selected profile's server and
-   workspace, and a warning when the profile has no token.
 
 The `CLI active` marker in the selector is the profile `mopheus config show`
 reports for the environment that launched DSH. Selecting a different profile in
@@ -140,11 +143,15 @@ The bundle's patch row can override the binary, timeout, and update behaviour:
         binary: /Users/you/.local/bin/mopheus
         timeoutMs: 120000
         manifestUrl: https://mopheus.obs.cn-north-4.myhuaweicloud.com/tools
+        overviewCacheTtlMs: 60000
         upgradeCheckTtlMs: 600000
         upgradeTimeoutMs: 300000
 ```
 
 `MORPHEUS_BIN` is a convenient environment-variable alternative for the binary.
+`overviewCacheTtlMs` caches `/api/dsh-mopheus/overview` per profile in memory
+(default 60 000 ms; 0 disables caching, capped at 24 h, bypassed with
+**Refresh**).
 `manifestUrl` is a **base** address, exactly like the CLI's `--manifest-url`: the
 plugin appends `/mopheus/version.json` to it. It defaults to the release bucket
 the CLI itself uses; override it if that location changes or if you run an
