@@ -131,7 +131,7 @@ test('every error code the Host can return has a dictionary entry', async () => 
   }
 })
 
-test('the panel stylesheet uses only theme tokens for color and >= 16px text', () => {
+test('the panel stylesheet uses only theme tokens for color and readable compact desktop sizes', () => {
   const css = /const CSS = `([\s\S]*?)`\n/.exec(source)
   assert.ok(css !== null)
   // 允许的只有 --dsw-* / --ds-* 变量；写死的颜色只应出现在 var() 的兜底值里。
@@ -142,6 +142,6 @@ test('the panel stylesheet uses only theme tokens for color and >= 16px text', (
   const sizes = [...css[1].matchAll(/font-size:\s*(\d+(?:\.\d+)?)px/g)].map((match) => Number(match[1]))
   assert.ok(sizes.length > 0)
   for (const size of sizes) {
-    assert.ok(size >= 16, `样式字号 ${size}px 不得小于 16px`)
+    assert.ok(size >= 11, `样式字号 ${size}px 不应低于 11px`)
   }
 })
