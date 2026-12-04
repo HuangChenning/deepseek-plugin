@@ -4,6 +4,14 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Changed
+
+- The sidebar entry is a real DSH panel. The browser half registers a
+  `sidebar.panellist` row and a keyed `main` panel through the Client slots, so
+  the shell owns the button, its label, the selected state, and pin/unpin;
+  the plugin no longer inserts its own DOM row and re-inserts it after every
+  shell re-render.
+
 ## [0.5.2] - 2026-09-03
 
 ### Changed
