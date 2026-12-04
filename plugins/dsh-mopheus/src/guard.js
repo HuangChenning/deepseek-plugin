@@ -189,7 +189,11 @@ export async function fetchGuardTargets({ run, profile, workspaceId }) {
   if (rtRes?.ok === true) {
     try {
       runtimes = parseJsonList(rtRes.stdout)
-        .filter((r) => typeof r?.id === 'string' && r.id !== '')
+        .filter((r) => (
+          typeof r?.id === 'string'
+          && r.id !== ''
+          && String(r?.statusName ?? '').toLowerCase() !== 'offline'
+        ))
         .map((r) => ({
           id: r.id,
           name: typeof r.name === 'string' && r.name !== '' ? r.name : r.id,

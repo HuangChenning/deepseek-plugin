@@ -3580,8 +3580,11 @@ body[data-ds-dark-theme] .mopheus-root {
             setTargetsError(errorText(data, t) || t('guardTargetsFailed'))
             return
           }
+          const nextRuntimes = Array.isArray(data.runtimes)
+            ? data.runtimes.filter((rt) => String(rt?.statusName ?? '').toLowerCase() !== 'offline')
+            : []
           setTargets({
-            runtimes: Array.isArray(data.runtimes) ? data.runtimes : [],
+            runtimes: nextRuntimes,
             agents: Array.isArray(data.agents) ? data.agents : [],
           })
         } catch {
@@ -3820,7 +3823,10 @@ body[data-ds-dark-theme] .mopheus-root {
                 ? h('p', { className: 'mopheus-error', style: { marginTop: '8px' }, role: 'alert' }, targetsError)
                 : null,
 
-              selectedAgentObj && selectedAgentObj.runtimeId && runtimeId !== selectedAgentObj.runtimeId
+              selectedAgentObj
+                && selectedAgentObj.runtimeId
+                && runtimeId !== selectedAgentObj.runtimeId
+                && targets.runtimes.some((rt) => rt.id === selectedAgentObj.runtimeId)
                 ? h('div', { className: 'mopheus-actions' },
                     h('button', {
                       type: 'button',

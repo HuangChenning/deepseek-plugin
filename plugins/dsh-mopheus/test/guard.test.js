@@ -122,7 +122,10 @@ test('fetchGuardTargets, fetchGuardConfig, and updateGuardConfig coordinate CLI 
     if (cmd.includes('runtime list')) {
       return {
         ok: true,
-        stdout: JSON.stringify([{ id: 'rt-1', name: 'claude', deviceName: 'box-1', provider: 'claude', statusName: 'online' }]),
+        stdout: JSON.stringify([
+          { id: 'rt-1', name: 'claude', deviceName: 'box-1', provider: 'claude', statusName: 'online' },
+          { id: 'rt-offline', name: 'codex', deviceName: 'box-2', provider: 'codex', statusName: 'offline' },
+        ]),
       }
     }
     if (cmd.includes('agent list')) {
@@ -150,6 +153,7 @@ test('fetchGuardTargets, fetchGuardConfig, and updateGuardConfig coordinate CLI 
   }
 
   const targets = await fetchGuardTargets({ run, profile: 'default', workspaceId: 'ws-1' })
+  assert.equal(targets.runtimes.length, 1)
   assert.equal(targets.runtimes[0].id, 'rt-1')
   assert.equal(targets.agents[0].name, 'HelperBot')
 
