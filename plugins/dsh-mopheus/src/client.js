@@ -1787,6 +1787,7 @@ body[data-ds-dark-theme] .mopheus-root {
         const bv = b[sortKey] ?? -1
         return sortDir === 'desc' ? bv - av : av - bv
       })
+      const topUsers = sortedUsers.slice(0, 10)
       const maxUserTokens = Math.max(1, ...sortedUsers.map((u) => u.tokens))
 
       const activeDay = inspectedDay === null
@@ -2133,7 +2134,9 @@ body[data-ds-dark-theme] .mopheus-root {
           h('div', { className: 'mopheus-card-head' },
             h('div', { className: 'mopheus-row' },
               h('h2', { className: 'mopheus-card-title' }, t('leaderboardTitle')),
-              h('span', { className: 'mopheus-card-sub mopheus-num' }, String(sortedUsers.length)),
+              h('span', { className: 'mopheus-card-sub mopheus-num' },
+                sortedUsers.length > 10 ? `Top 10 / ${sortedUsers.length}` : String(sortedUsers.length),
+              ),
             ),
             h('div', { className: 'mopheus-user-controls' },
               h('div', { className: 'mopheus-seg', role: 'group' },
@@ -2161,10 +2164,10 @@ body[data-ds-dark-theme] .mopheus-root {
               ),
             ),
           ),
-          sortedUsers.length === 0
+          topUsers.length === 0
             ? h('p', { className: 'mopheus-muted' }, t('leaderboardEmpty'))
             : h('div', { className: 'mopheus-user-grid' },
-                sortedUsers.map((user, idx) => h('article', {
+                topUsers.map((user, idx) => h('article', {
                   key: user.userId || user.userName,
                   className: 'mopheus-user-card',
                 },
