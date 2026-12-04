@@ -91,7 +91,6 @@ window.__ModuleLoader__.load({
       leaderboardTitle: 'User leaderboard',
       leaderboardEmpty: 'No user activity recorded in this window.',
       topWorkspaceLabel: 'Top workspace',
-      topAgentLabel: 'Top agent',
       agentLeaderboardTitle: 'Agent leaderboard',
       agentLeaderboardEmpty: 'No agent activity recorded in this window.',
       agentWorkspaceTag: 'Workspace',
@@ -244,7 +243,6 @@ window.__ModuleLoader__.load({
       leaderboardTitle: '使用者排行',
       leaderboardEmpty: '该时间窗口内暂无使用者调用记录。',
       topWorkspaceLabel: '最多 Workspace',
-      topAgentLabel: '最多智能体',
       agentLeaderboardTitle: '智能体使用排行',
       agentLeaderboardEmpty: '该时间窗口内暂无智能体调用记录。',
       agentWorkspaceTag: '所属区',
@@ -1752,8 +1750,6 @@ body[data-ds-dark-theme] .mopheus-root {
       const userMap = new Map()
       for (const ws of targetWorkspaces) {
         const rows = byWs[ws.id]?.users?.[userWindow] ?? []
-        const agentRows = byWs[ws.id]?.agents?.[userWindow] ?? []
-        const singleUserInWs = rows.length === 1
 
         for (const row of rows) {
           const mapKey = row.userId || row.userName
@@ -1769,7 +1765,6 @@ body[data-ds-dark-theme] .mopheus-root {
             failed: 0,
             durationMs: 0,
             wsTotals: new Map(),
-            agentTotals: new Map(),
           }
           prev.input += row.input ?? 0
           prev.output += row.output ?? 0
@@ -1786,25 +1781,6 @@ body[data-ds-dark-theme] .mopheus-root {
           wsPrev.calls += row.calls ?? 0
           prev.wsTotals.set(ws.id, wsPrev)
 
-          // 仅在单人独占工作区可 100% 精确归因；多人共享工作区无法按人拆分智能体用量，
-          // 绝不将全工作区统计值（或 owner 名下汇总值）误算成个人用量。
-          if (singleUserInWs) {
-            for (const ag of agentRows) {
-              const agKey = `${ws.id}:${ag.agentId || ag.agentName}`
-              const agTokens = tokenTotal(ag, includeCache)
-              if (agTokens <= 0 && (ag.calls ?? 0) <= 0) continue
-              const agPrev = prev.agentTotals.get(agKey) ?? {
-                agentId: ag.agentId,
-                agentName: ag.agentName,
-                tokens: 0,
-                calls: 0,
-              }
-              agPrev.tokens += agTokens
-              agPrev.calls += ag.calls ?? 0
-              prev.agentTotals.set(agKey, agPrev)
-            }
-          }
-
           userMap.set(mapKey, prev)
         }
       }
@@ -1814,12 +1790,6 @@ body[data-ds-dark-theme] .mopheus-root {
         let topWorkspace = null
         for (const wsEntry of item.wsTotals.values()) {
           if (topWorkspace === null || wsEntry.tokens > topWorkspace.tokens) topWorkspace = wsEntry
-        }
-        let topAgent = null
-        for (const agEntry of item.agentTotals.values()) {
-          if (topAgent === null || agEntry.tokens > topAgent.tokens) {
-            topAgent = agEntry
-          }
         }
         return {
           userId: item.userId,
@@ -1837,7 +1807,6 @@ body[data-ds-dark-theme] .mopheus-root {
           cache: item.cacheRead + item.cacheWrite,
           successRate: finished > 0 ? item.completed / finished : null,
           topWorkspace,
-          topAgent,
         }
       })
 
@@ -2762,32 +2731,18 @@ body[data-ds-dark-theme] .mopheus-root {
                     h('span', null, `${t('tokenSplitDirect')}: ${formatCompact(user.inputOutput)}`),
                     h('span', null, `${t('tokenSplitCache')}: ${formatCompact(user.cache)}`),
                   ),
-                  user.topWorkspace !== null || user.topAgent !== null
+                  user.topWorkspace !== null
                     ? h('div', { className: 'mopheus-user-attrib' },
-                        user.topWorkspace !== null
-                          ? h('div', {
-                              className: 'mopheus-attrib-item',
-                              title: `${user.topWorkspace.name}: ${user.topWorkspace.tokens.toLocaleString()} Tokens`,
-                            },
-                              h('div', { className: 'mopheus-attrib-head' },
-                                h('span', { className: 'mopheus-attrib-label' }, t('topWorkspaceLabel')),
-                                h('span', { className: 'mopheus-attrib-tag mopheus-num' }, formatCompact(user.topWorkspace.tokens)),
-                              ),
-                              h('div', { className: 'mopheus-attrib-name' }, user.topWorkspace.name),
-                            )
-                          : null,
-                        user.topAgent !== null
-                          ? h('div', {
-                              className: 'mopheus-attrib-item',
-                              title: `${user.topAgent.agentName}: ${user.topAgent.tokens.toLocaleString()} Tokens`,
-                            },
-                              h('div', { className: 'mopheus-attrib-head' },
-                                h('span', { className: 'mopheus-attrib-label' }, t('topAgentLabel')),
-                                h('span', { className: 'mopheus-attrib-tag mopheus-num' }, formatCompact(user.topAgent.tokens)),
-                              ),
-                              h('div', { className: 'mopheus-attrib-name' }, user.topAgent.agentName),
-                            )
-                          : null,
+                        h('div', {
+                          className: 'mopheus-attrib-item',
+                          title: `${user.topWorkspace.name}: ${user.topWorkspace.tokens.toLocaleString()} Tokens`,
+                        },
+                          h('div', { className: 'mopheus-attrib-head' },
+                            h('span', { className: 'mopheus-attrib-label' }, t('topWorkspaceLabel')),
+                            h('span', { className: 'mopheus-attrib-tag mopheus-num' }, formatCompact(user.topWorkspace.tokens)),
+                          ),
+                          h('div', { className: 'mopheus-attrib-name' }, user.topWorkspace.name),
+                        ),
                       )
                     : null,
                 )),

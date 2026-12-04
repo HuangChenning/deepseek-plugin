@@ -146,7 +146,7 @@ test('the panel stylesheet uses only theme tokens for color and readable compact
   }
 })
 
-test('aggregateOverview never attributes shared-workspace agent totals to individual users and builds agent leaderboard', () => {
+test('aggregateOverview keeps user attribution scoped to workspaces and builds agent leaderboard', () => {
   const { factory } = readDicts()
   const plugin = factory((name) => {
     assert.equal(name, 'react')
@@ -202,17 +202,12 @@ test('aggregateOverview never attributes shared-workspace agent totals to indivi
   const data = plugin.aggregateOverview(overview, '__all__', true, '30d', '30d', '30d', '30d', (key) => key)
 
   const byUser = new Map(data.users.map((u) => [u.userId, u]))
-  // 多人共享工作区中，即便是智能体 owner 也不应把全区 10.45B 算作个人用量，避免超过本人总计 5.02B。
   assert.equal(byUser.get('u-owner').topWorkspace.name, 'mes-knowledge')
-  assert.equal(byUser.get('u-owner').topAgent, null)
   assert.equal(byUser.get('u-peer').topWorkspace.name, 'mes-knowledge')
-  assert.equal(byUser.get('u-peer').topAgent, null)
+  assert.equal(byUser.get('u-solo').topWorkspace.name, 'SoloSpace')
+  assert.equal('topAgent' in byUser.get('u-owner'), false)
 
-  // 单人独占工作区可 100% 精确归因到该唯一用户。
-  assert.equal(byUser.get('u-solo').topAgent.agentName, '售前情报分析师')
-  assert.equal(byUser.get('u-solo').topAgent.tokens, 210e6)
-
-  // 独立智能体排行应完整呈现全区聚合用量（10.45B）与所属工作区。
+  // 独立智能体排行完整呈现全区聚合用量（10.45B）与所属工作区。
   assert.equal(data.agents.length, 2)
   const sharedAgent = data.agents.find((a) => a.agentId === 'a-shared')
   assert.equal(sharedAgent.workspaceName, 'mes-knowledge')
