@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Mopheus",
+    "description": "Adds a Mopheus entry to the left sidebar. The panel lists the mopheus CLI profiles, lets you switch the profile used for every command, and runs mopheus subcommands against that profile. It reports the CLI version, the selected profile's server and workspace, and warns when a profile has no token. Opening the panel also checks the published mopheus CLI version and offers an upgrade button when a newer release exists; the check only reads the public release manifest, and mopheus upgrade replaces the local binary only after you click and confirm. Commands run with `--profile <selected>` and can create, update, or delete Mopheus resources, so treat the panel like the CLI itself. Arguments are passed as an array, never through a shell, and `--profile` cannot be overridden from the command field."
+  }
+}
