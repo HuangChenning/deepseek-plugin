@@ -145,3 +145,76 @@ test('the panel stylesheet uses only theme tokens for color and readable compact
     assert.ok(size >= 11, `样式字号 ${size}px 不应低于 11px`)
   }
 })
+
+test('aggregateOverview never attributes shared-workspace agent totals to individual users and builds agent leaderboard', () => {
+  const { factory } = readDicts()
+  const plugin = factory((name) => {
+    assert.equal(name, 'react')
+    return { createElement: () => null, useState: () => [undefined, () => {}], useEffect: () => {}, useCallback: (fn) => fn }
+  })
+  const overview = {
+    windows: { today: '2026-12-04', from7d: '2026-11-28', from30d: '2026-11-05', fromHeatmap: '2026-07-04' },
+    workspaces: [
+      { id: 'ws-shared', name: 'mes-knowledge', agentCount: 2, skillCount: 5, scheduleJobCount: 1 },
+      { id: 'ws-solo', name: 'SoloSpace', agentCount: 1, skillCount: 2, scheduleJobCount: 0 },
+    ],
+    byWorkspace: {
+      'ws-shared': {
+        models: { '1d': {}, '7d': {}, '30d': {} },
+        daily: [],
+        users: {
+          '1d': [],
+          '7d': [],
+          '30d': [
+            { userId: 'u-owner', userName: '李华', input: 500e6, output: 100e6, cacheRead: 4420e6, cacheWrite: 0, calls: 261, completed: 257, failed: 4, durationMs: 1000 },
+            { userId: 'u-peer', userName: 'yibiao.zhang', input: 200e6, output: 30e6, cacheRead: 1420e6, cacheWrite: 0, calls: 35, completed: 29, failed: 6, durationMs: 500 },
+          ],
+        },
+        agents: {
+          '1d': [],
+          '7d': [],
+          '30d': [
+            { agentId: 'a-shared', agentName: 'MES 企微收件智能体', ownerId: 'u-owner', input: 1000e6, output: 100e6, cacheRead: 9350e6, cacheWrite: 0, calls: 1009, completed: 936, failed: 73, durationMs: 2000 },
+          ],
+        },
+      },
+      'ws-solo': {
+        models: { '1d': {}, '7d': {}, '30d': {} },
+        daily: [],
+        users: {
+          '1d': [],
+          '7d': [],
+          '30d': [
+            { userId: 'u-solo', userName: '燕南飞', input: 20e6, output: 5e6, cacheRead: 185e6, cacheWrite: 0, calls: 12, completed: 11, failed: 1, durationMs: 300 },
+          ],
+        },
+        agents: {
+          '1d': [],
+          '7d': [],
+          '30d': [
+            { agentId: 'a-solo', agentName: '售前情报分析师', ownerId: 'u-other', input: 20e6, output: 5e6, cacheRead: 185e6, cacheWrite: 0, calls: 12, completed: 11, failed: 1, durationMs: 300 },
+          ],
+        },
+      },
+    },
+  }
+
+  const data = plugin.aggregateOverview(overview, '__all__', true, '30d', '30d', '30d', '30d', (key) => key)
+
+  const byUser = new Map(data.users.map((u) => [u.userId, u]))
+  // 多人共享工作区中，即便是智能体 owner 也不应把全区 10.45B 算作个人用量，避免超过本人总计 5.02B。
+  assert.equal(byUser.get('u-owner').topWorkspace.name, 'mes-knowledge')
+  assert.equal(byUser.get('u-owner').topAgent, null)
+  assert.equal(byUser.get('u-peer').topWorkspace.name, 'mes-knowledge')
+  assert.equal(byUser.get('u-peer').topAgent, null)
+
+  // 单人独占工作区可 100% 精确归因到该唯一用户。
+  assert.equal(byUser.get('u-solo').topAgent.agentName, '售前情报分析师')
+  assert.equal(byUser.get('u-solo').topAgent.tokens, 210e6)
+
+  // 独立智能体排行应完整呈现全区聚合用量（10.45B）与所属工作区。
+  assert.equal(data.agents.length, 2)
+  const sharedAgent = data.agents.find((a) => a.agentId === 'a-shared')
+  assert.equal(sharedAgent.workspaceName, 'mes-knowledge')
+  assert.equal(sharedAgent.tokens, 10450e6)
+})
